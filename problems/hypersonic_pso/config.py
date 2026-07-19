@@ -21,7 +21,7 @@ class Config:
     # ---- 飞行器参数 ----
     s_ref: float = 0.4839           # 参考面积 (m²)
     mass: float = 907.2             # 质量 (kg)
-    r_nose: float = 0.1             # 头部曲率半径 (m)
+    r_nose: float = 0.3             # 头部曲率半径 (m)
     v_sound: float = 295.188        # 声速 (m/s)
 
     # ---- 无量纲化参数 ----

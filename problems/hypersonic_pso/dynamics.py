@@ -168,7 +168,8 @@ def dynamic_norm(tau, state, alpha_deg, sigma_deg):
     # dγ/dτ
     dgamma_dtau = (
         L_bar * cos_s / V_bar
-        + V_bar * Omega_bar * cos_phi * sin_p
+        + (V_bar / r_bar - 1.0 / (r_bar ** 2 * V_bar)) * cos_g
+        + 2.0 * Omega_bar * cos_phi * sin_p
         + omega2_r_cosphi * (cos_g * cos_phi + sin_g * sin_phi * cos_p) / V_bar
     )
 

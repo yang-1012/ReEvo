@@ -104,13 +104,12 @@ def run_pso(cfg, pso_update_fn, seed=42):
 
     # ---- 初始化 ----
     pos = init_population(pop_size, seed)
-    vel = np.zeros((pop_size, DIM))
+    v_max = cfg.pso_v_max_ratio * (UB - LB)
+    vel = np.random.uniform(-v_max, v_max, (pop_size, DIM))
     pbest_pos = pos.copy()
     pbest_val = np.full(pop_size, float('inf'))
     gbest_pos = np.zeros(DIM)
     gbest_val = float('inf')
-
-    v_max = cfg.pso_v_max_ratio * (UB - LB)
 
     # ---- 主循环 ----
     for iteration in range(max_iter):
