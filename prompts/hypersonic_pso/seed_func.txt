@@ -1,0 +1,11 @@
+def pso_update_v1(vel, pos, pbest_pos, pbest_val, gbest_pos, gbest_val, lb, ub, iter_num, max_iter):
+    """Standard PSO velocity update with Clerc contraction factor."""
+    pop_size, dim = vel.shape
+    r1 = np.random.uniform(size=(pop_size, dim))
+    r2 = np.random.uniform(size=(pop_size, dim))
+    w = 0.729
+    c1 = 1.494
+    c2 = 1.494
+    cognitive = c1 * r1 * (pbest_pos - pos)
+    social = c2 * r2 * (gbest_pos - pos)
+    return w * vel + cognitive + social

@@ -1,0 +1,14 @@
+The `pso_update` function implements the velocity update rule for Particle Swarm Optimization (PSO). It is used to optimize a hypersonic glide reentry trajectory problem for a CAV-H class vehicle. The trajectory optimization has 41 continuous decision variables (20 angle-of-attack nodes, 20 bank-angle nodes, 1 terminal flight time) with heterogeneous bounds: alpha in [5, 25] deg, sigma in [-80, 80] deg, T_f in [500, 1500] s. The fitness function is a composite cost of terminal error, path constraints (heat flux, dynamic pressure, load factor), control smoothness, trajectory smoothness, and flight time. The function signature is:
+
+- `vel`: current velocities, shape (pop_size, 41)
+- `pos`: current positions, shape (pop_size, 41)
+- `pbest_pos`: personal best positions, shape (pop_size, 41)
+- `pbest_val`: personal best fitness values, shape (pop_size,)
+- `gbest_pos`: global best position, shape (41,)
+- `gbest_val`: global best fitness value, float
+- `lb`: lower bounds, shape (41,)
+- `ub`: upper bounds, shape (41,)
+- `iter_num`: current iteration number (0-indexed)
+- `max_iter`: maximum number of iterations
+
+The function should return a NumPy array `new_vel` of shape (pop_size, 41) containing the updated velocities. Design an effective velocity update rule. Be creative — you can use adaptive inertia weighting, time-varying acceleration coefficients, perturbation strategies, Levy flights, or any other velocity modification scheme. The velocity will be later clamped by the solver.
