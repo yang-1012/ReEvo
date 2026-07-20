@@ -55,6 +55,12 @@ def main():
         print(f"[*] Best position: alpha_last={best_position[19]:.2f}, "
               f"sigma_last={best_position[39]:.2f}, "
               f"T_f={best_position[40]:.0f}")
+        print("[*] best alpha control values:")
+        print(np.array2string(best_position[0:20], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print("[*] best sigma control values:")
+        print(np.array2string(best_position[20:40], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print("[*] best T_f value:")
+        print(best_position[40])
         print("[*] Best fitness:")
         print(best_fitness)   # ← ReEvo 解析此行作为 meta-objective
 
