@@ -9,6 +9,11 @@ The LLM-generated pso_update function is imported from gpt.py.
 import sys
 import numpy as np
 
+# NumPy ≥2.0 移除了 np.math，LLM 代码常用 np.math.gamma
+import math as _math
+if not hasattr(np, 'math'):
+    np.math = _math
+
 from config import config
 from pso_solver import run_pso
 

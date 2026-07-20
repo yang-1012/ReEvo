@@ -1,7 +1,7 @@
 _target_: utils.llm_client.openai.OpenAIClient
 
 # Using deepseek API
-model: deepseek-chat
+model: deepseek-v4-flash
 temperature: 1.0  # temperature for chat completion
 api_key: sk-70e7f9b4e76b4681a9031d4c24e53214
 base_url: https://api.deepseek.com
