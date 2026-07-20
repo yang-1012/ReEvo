@@ -36,6 +36,7 @@ dependencies = [
     "typing_extensions>=4.9.0",
     "pip>=24.0.1",
     "hydra-colorlog>=1.2.0",
+    "matplotlib>=3.11.1",
 ]
 
 [project.optional-dependencies]

@@ -61,5 +61,12 @@ def main(cfg):
         for line in file.readlines():
             logging.info(line.strip())
 
+    # Update outputs/latest symlink pointing to this run's output directory
+    outputs_latest = Path(ROOT_DIR) / "outputs" / "latest"
+    if outputs_latest.is_symlink() or outputs_latest.exists():
+        outputs_latest.unlink()
+    outputs_latest.symlink_to(workspace_dir.absolute(), target_is_directory=True)
+    logging.info(f"Updated latest symlink -> {workspace_dir}")
+
 if __name__ == "__main__":
     main()

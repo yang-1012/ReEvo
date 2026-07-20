@@ -172,3 +172,6 @@ venv
 *.DS_Store
 exp/*
 ablation/*
+
+# plot results
+visualizations/
