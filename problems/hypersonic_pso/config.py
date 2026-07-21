@@ -80,8 +80,8 @@ class Config:
     w_term_alt: float = 1.0
     w_term_vel: float = 1.0
     w_path: float = 0.2488
-    w_ctrl: float = 0.0762
-    w_smooth: float = 0.0762
+    w_ctrl: float = 0.762
+    w_smooth: float = 0.762
     w_time: float = 1.0
 
 

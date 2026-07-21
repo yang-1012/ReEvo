@@ -14,6 +14,7 @@ from physics import (
 VC = config.vc
 T0 = config.t0
 NORMALIZED = config.normalized
+N_NODES = config.n_nodes
 
 # 目标点
 TARGET_LON = np.deg2rad(config.target_lon_deg)
@@ -67,15 +68,17 @@ def _to_physical(states, controls):
     return h, V, lon, lat, gamma, alpha_deg, sigma_deg
 
 
-def compute_fitness(states, controls, tf):
+def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     """计算综合适应度（越小越好）
 
     实现 prob.md 第 5 节的多目标加权代价函数。
 
     Args:
-        states:   (N_STEPS, 6) 状态轨迹
-        controls: (N_STEPS, 2) 控制历史 [alpha, sigma]
-        tf:       终端飞行时间 (s)
+        states:       (N_STEPS, 6) 状态轨迹
+        controls:     (N_STEPS, 2) 控制历史 [alpha, sigma]
+        tf:           终端飞行时间 (s)
+        alpha_nodes:  攻角控制节点 (N_NODES,)，为 None 时回退到原有插值计算
+        sigma_nodes:  倾侧角控制节点 (N_NODES,)
     Returns:
         float: 综合适应度，无效轨迹返回 inf
     """
@@ -129,10 +132,19 @@ def compute_fitness(states, controls, tf):
     )
 
     # ==== 5.3 控制平滑度代价 F_ctrl ====
-    dalpha = np.diff(alpha_deg)
-    dsigma = np.diff(sigma_deg)
-    dalpha_avg = np.sum(np.abs(dalpha)) / tf
-    dsigma_avg = np.sum(np.abs(dsigma)) / tf
+    if alpha_nodes is not None and sigma_nodes is not None:
+        # 节点间的跳变：直接惩罚相邻控制节点的差值
+        dalpha_sum = np.sum(np.abs(np.diff(alpha_nodes)))
+        dsigma_sum = np.sum(np.abs(np.diff(sigma_nodes)))
+        n_intervals = N_NODES  # 使用 N_NODES 作为归一化分母
+        dalpha_avg = dalpha_sum / n_intervals
+        dsigma_avg = dsigma_sum / n_intervals
+    else:
+        # 回退：插值步变化率（除以 tf）
+        dalpha = np.diff(alpha_deg)
+        dsigma = np.diff(sigma_deg)
+        dalpha_avg = np.sum(np.abs(dalpha)) / tf
+        dsigma_avg = np.sum(np.abs(dsigma)) / tf
     control_cost = (dalpha_avg + dsigma_avg) * W_CTRL
 
     # ==== 5.4 轨迹平滑度代价 F_smooth ====

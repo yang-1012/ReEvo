@@ -81,7 +81,7 @@ def evaluate_particle(position):
     tf = position[DIM - 1]
 
     states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
-    return compute_fitness(states, controls, tf)
+    return compute_fitness(states, controls, tf, alpha_nodes, sigma_nodes)
 
 
 def run_pso(cfg, pso_update_fn, seed=42):
