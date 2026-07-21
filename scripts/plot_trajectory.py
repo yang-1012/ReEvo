@@ -219,7 +219,7 @@ def plot_dashboard(data: dict, output_path: Path):
     lon_deg = np.rad2deg(data["lon"])
     lat_deg = np.rad2deg(data["lat"])
     q_dot = data["q_dot"] / 1000       # W/m² → kW/m²
-    q = data["q"]
+    q = data["q"] / 1000                # Pa → kPa
     n = data["load_factor"]
 
     fig, axes = plt.subplots(2, 3, figsize=(16, 10))
@@ -327,7 +327,7 @@ def main():
     if args.output:
         viz_dir = Path(args.output)
     else:
-        viz_dir = Path("visualizations") / timestamp
+        viz_dir = Path("visualizations") / timestamp / "trajectory"
     viz_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate plots

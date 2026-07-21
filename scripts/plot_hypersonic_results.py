@@ -521,7 +521,7 @@ Examples:
     if args.output:
         viz_dir = Path(args.output)
     else:
-        viz_dir = Path("visualizations") / timestamp
+        viz_dir = Path("visualizations") / timestamp / "optimization"
     viz_dir.mkdir(parents=True, exist_ok=True)
     print(f"Visualization output: {viz_dir}/")
 
