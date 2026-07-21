@@ -146,7 +146,6 @@ def dynamic_norm(tau, state, alpha_deg, sigma_deg):
     tan_phi = np.tan(lat)
     cos_s = np.cos(sigma)
     sin_s = np.sin(sigma)
-    cos_g_safe = np.sign(cos_g) * max(abs(cos_g), 1e-12) if cos_g != 0 else 1e-12
 
     omega2_r_cosphi = Omega_bar ** 2 * r_bar * cos_phi
 
@@ -176,10 +175,10 @@ def dynamic_norm(tau, state, alpha_deg, sigma_deg):
 
     # dψ/dτ
     dpsi_dtau = (
-        L_bar * sin_s / (V_bar * cos_g_safe)
+        L_bar * sin_s / (V_bar * cos_g)
         + V_bar * cos_g * sin_p * tan_phi / r_bar
         - 2 * Omega_bar * (cos_phi * np.tan(gamma) * cos_p - sin_phi)
-        + omega2_r_cosphi * sin_phi * sin_p / (cos_g_safe * V_bar)
+        + omega2_r_cosphi * sin_phi * sin_p / (V_bar * cos_g)
     )
 
     return np.array([dr_dtau, dlon_dtau, dphi_dtau, dV_dtau, dgamma_dtau, dpsi_dtau])
