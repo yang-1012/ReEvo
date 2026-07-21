@@ -32,6 +32,7 @@ N_MAX = config.n_max
 W_TERM_POS = config.w_term_pos
 W_TERM_ALT = config.w_term_alt
 W_TERM_VEL = config.w_term_vel
+W_TERM_GAMMA = config.w_term_gamma
 W_PATH = config.w_path
 W_CTRL = config.w_ctrl
 W_SMOOTH = config.w_smooth
@@ -105,11 +106,14 @@ def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     dlat_term = abs(lat_end - TARGET_LAT)
     dV_term = abs(V_end - TARGET_V)
 
+    gamma_end = gamma[-1]
+
     term_cost = (
         dr_term / 1000.0 * W_TERM_ALT
         + dlon_term * W_TERM_POS
         + dlat_term * W_TERM_POS
         + dV_term / 100.0 * W_TERM_VEL
+        + abs(gamma_end) * W_TERM_GAMMA
     )
 
     # ==== 5.2 路径约束代价 F_path ====
