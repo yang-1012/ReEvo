@@ -65,23 +65,74 @@ def main():
         print(best_fitness)   # ← ReEvo 解析此行作为 meta-objective
 
     else:  # mood == 'val'
-        # 验证模式: 多次运行取平均
+        # 验证模式: 多次运行取平均，并捕获最优轨迹
+        from integrator import simulate
+        from pso_solver import INITIAL_STATE
+        from physics import compute_density, compute_heat_flux, compute_lift, compute_drag
+
         fitnesses = []
+        best_overall_fitness = float('inf')
+        best_overall_position = None
+
         for seed in range(42, 44):
             print(f"[*] Validation run {seed-41}/10 ...")
-            val, _ = run_pso(
+            val, best_pos = run_pso(
                 cfg=config,
                 pso_update_fn=pso_update,
                 seed=seed,
             )
             print(f"[*] Validation run {seed-41}/10: fitness={val:.2f}")
             fitnesses.append(val)
+            if val < best_overall_fitness:
+                best_overall_fitness = val
+                best_overall_position = best_pos.copy()
 
         mean_fitness = np.mean(fitnesses)
         std_fitness = np.std(fitnesses)
         print(f"[*] Validation over 10 runs: mean={mean_fitness:.2f}, std={std_fitness:.2f}")
         print("[*] Mean fitness:")
         print(mean_fitness)
+
+        # ==== 用最优解生成完整轨迹 ====
+        alpha_nodes = best_overall_position[:20]
+        sigma_nodes = best_overall_position[20:40]
+        tf = best_overall_position[40]
+        states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
+
+        # 转换为有量纲物理量
+        if config.normalized:
+            r = states[:, 0] * config.r0
+            V_arr = states[:, 3] * config.vc
+        else:
+            r = states[:, 0]
+            V_arr = states[:, 3]
+        h = r - config.r0
+        lon = states[:, 1]
+        lat = states[:, 2]
+        gamma = states[:, 4]
+        psi = states[:, 5]
+
+        alpha_deg = controls[:, 0]
+        sigma_deg = controls[:, 1]
+        t = np.linspace(0, tf, len(h))
+
+        # 计算路径约束
+        rho = np.array([compute_density(hi) for hi in h])
+        q_dot = np.array([compute_heat_flux(rho[i], V_arr[i]) for i in range(len(V_arr))])
+        q = 0.5 * rho * V_arr ** 2
+        L_val = np.array([compute_lift(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
+        D_val = np.array([compute_drag(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
+        load_factor = np.sqrt(L_val ** 2 + D_val ** 2) / (config.mass * config.g0)
+
+        # 保存轨迹数据
+        np.savez("best_trajectory.npz",
+                 t=t, h=h, V=V_arr, lon=lon, lat=lat, gamma=gamma, psi=psi,
+                 alpha=alpha_deg, sigma=sigma_deg,
+                 q_dot=q_dot, q=q, load_factor=load_factor, rho=rho,
+                 states=states, controls=controls,
+                 fitness=best_overall_fitness,
+                 alpha_nodes=alpha_nodes, sigma_nodes=sigma_nodes, tf=tf)
+        print(f"[*] Best trajectory saved to best_trajectory.npz (fitness={best_overall_fitness:.4f})")
 
 
 if __name__ == "__main__":
