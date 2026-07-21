@@ -48,45 +48,54 @@ def try_import_matplotlib():
         return False
 
 
-def plot_profile(data: dict, output_path: Path):
-    """轨迹剖面图：高度、速度、飞行路径角 vs 时间"""
+def plot_profile(data: dict, output_dir: Path):
+    """轨迹剖面子图：高度、速度、飞行路径角分别保存为独立图片"""
     import matplotlib.pyplot as plt
 
     t = data["t"]
     h = data["h"] / 1000.0     # m → km
     V = data["V"]               # m/s
     gamma = np.rad2deg(data["gamma"])
+    fitness = data["fitness"]
 
-    fig, axes = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
-
-    # Altitude
-    ax = axes[0]
+    # Altitude vs Time
+    fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(t, h, "b-", linewidth=1.5)
+    ax.set_xlabel("Time (s)", fontsize=12)
     ax.set_ylabel("Altitude (km)", fontsize=12)
+    ax.set_title(f"Altitude vs Time (fitness={fitness:.4f})", fontsize=13)
     ax.grid(True, alpha=0.3)
-    ax.set_title("Altitude vs Time", fontsize=13)
+    fig.tight_layout()
+    out = output_dir / "trajectory_altitude.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved: {out}")
 
-    # Velocity
-    ax = axes[1]
+    # Velocity vs Time
+    fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(t, V, "r-", linewidth=1.5)
+    ax.set_xlabel("Time (s)", fontsize=12)
     ax.set_ylabel("Velocity (m/s)", fontsize=12)
+    ax.set_title(f"Velocity vs Time (fitness={fitness:.4f})", fontsize=13)
     ax.grid(True, alpha=0.3)
-    ax.set_title("Velocity vs Time", fontsize=13)
+    fig.tight_layout()
+    out = output_dir / "trajectory_velocity.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved: {out}")
 
-    # Flight path angle
-    ax = axes[2]
+    # Flight Path Angle vs Time
+    fig, ax = plt.subplots(figsize=(10, 4))
     ax.plot(t, gamma, "g-", linewidth=1.5)
     ax.set_xlabel("Time (s)", fontsize=12)
     ax.set_ylabel("Flight Path Angle (°)", fontsize=12)
+    ax.set_title(f"Flight Path Angle vs Time (fitness={fitness:.4f})", fontsize=13)
     ax.grid(True, alpha=0.3)
-    ax.set_title("Flight Path Angle vs Time", fontsize=13)
-
-    fig.suptitle(f"Trajectory Profile — Best Solution (fitness={data['fitness']:.4f})",
-                 fontsize=14, fontweight="bold", y=1.01)
     fig.tight_layout()
-    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    out = output_dir / "trajectory_flightpath.png"
+    fig.savefig(out, dpi=150, bbox_inches="tight")
     plt.close(fig)
-    print(f"  Saved: {output_path}")
+    print(f"  Saved: {out}")
 
 
 def plot_controls(data: dict, output_path: Path):
@@ -333,7 +342,10 @@ def main():
     # Generate plots
     plot_type = args.type
     if plot_type in ("all", "profile"):
-        plot_profile(data, viz_dir / "trajectory_profile.png")
+        plot_profile(data, viz_dir)
+        # 保留向下兼容的单文件引用方式
+        if plot_type == "profile" and not (viz_dir / "trajectory_profile.png").exists():
+            pass  # 不再生成合并图
     if plot_type in ("all", "controls"):
         plot_controls(data, viz_dir / "trajectory_controls.png")
     if plot_type in ("all", "constraints"):
