@@ -136,20 +136,26 @@ def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     )
 
     # ==== 5.3 控制平滑度代价 F_ctrl ====
+    sigma_jump_penalty = 0.0
     if alpha_nodes is not None and sigma_nodes is not None:
         # 节点间的跳变：直接惩罚相邻控制节点的差值
         dalpha_sum = np.sum(np.abs(np.diff(alpha_nodes)))
         dsigma_sum = np.sum(np.abs(np.diff(sigma_nodes)))
-        n_intervals = N_NODES  # 使用 N_NODES 作为归一化分母
+        n_intervals = N_NODES
         dalpha_avg = dalpha_sum / n_intervals
         dsigma_avg = dsigma_sum / n_intervals
+
+        # # 额外惩罚：sigma相邻节点变化超过45°的部分，每多1°罚1分
+        # sigma_diffs = np.abs(np.diff(sigma_nodes))
+        # excess = np.maximum(0, sigma_diffs - 45.0)
+        # sigma_jump_penalty = np.sum(excess)
     else:
         # 回退：插值步变化率（除以 tf）
         dalpha = np.diff(alpha_deg)
         dsigma = np.diff(sigma_deg)
         dalpha_avg = np.sum(np.abs(dalpha)) / tf
         dsigma_avg = np.sum(np.abs(dsigma)) / tf
-    control_cost = (dalpha_avg + dsigma_avg) * W_CTRL
+    control_cost = (dalpha_avg + dsigma_avg) * W_CTRL + sigma_jump_penalty
 
     # ==== 5.4 轨迹平滑度代价 F_smooth ====
     track = np.mean(np.abs(gamma))
