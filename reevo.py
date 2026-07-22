@@ -3,6 +3,7 @@ import logging
 import subprocess
 import numpy as np
 import os
+import time
 from omegaconf import DictConfig
 from importlib import import_module
 
@@ -120,6 +121,7 @@ class ReEvo:
     def init_population(self) -> None:
         # Evaluate the seed function, and set it as Elite
         logging.info("Evaluating seed function...")
+        t0 = time.perf_counter()
         code = extract_code_from_generator(self.seed_func).replace("v1", "v2")
         logging.info("Seed function code: \n" + code)
         seed_ind = {
@@ -130,24 +132,29 @@ class ReEvo:
         }
         self.seed_ind = seed_ind
         self.population = self.evaluate_population([seed_ind])
+        logging.info(f"[Timing] Seed evaluation: {time.perf_counter() - t0:.1f}s")
 
         # If seed function is invalid, stop
         if not self.seed_ind["exec_success"]:
             raise RuntimeError(f"Seed function is invalid. Please check the stdout file in {os.getcwd()}.")
 
         self.update_iter()
-        
+
         # Generate responses
+        t0 = time.perf_counter()
         system = self.system_generator_prompt
         user = self.user_generator_prompt + "\n" + self.seed_prompt + "\n" + self.long_term_reflection_str
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         logging.info("Initial Population Prompt: \nSystem Prompt: \n" + system + "\nUser Prompt: \n" + user)
 
         responses = self.generator_llm.multi_chat_completion([messages], self.cfg.init_pop_size, temperature = self.generator_llm.temperature + 0.3) # Increase the temperature for diverse initial population
+        logging.info(f"[Timing] Initial LLM generation ({self.cfg.init_pop_size} responses): {time.perf_counter() - t0:.1f}s")
         population = [self.response_to_individual(response, response_id) for response_id, response in enumerate(responses)]
 
         # Run code and evaluate population
+        t0 = time.perf_counter()
         population = self.evaluate_population(population)
+        logging.info(f"[Timing] Initial population evaluation ({len(population)} individuals): {time.perf_counter() - t0:.1f}s")
 
         # Update iteration
         self.population = population
@@ -475,7 +482,13 @@ class ReEvo:
 
 
     def evolve(self):
+        evolve_start = time.perf_counter()
         while self.function_evals < self.cfg.max_fe:
+            iter_start = time.perf_counter()
+            iter_llm_time = 0.0
+            iter_eval_time = 0.0
+            iter_tag = self.iteration
+
             # If all individuals are invalid, stop
             if all([not individual["exec_success"] for individual in self.population]):
                 raise RuntimeError(f"All individuals are invalid. Please check the stdout files in {os.getcwd()}.")
@@ -485,20 +498,40 @@ class ReEvo:
             if selected_population is None:
                 raise RuntimeError("Selection failed. Please check the population.")
             # Short-term reflection
+            t0 = time.perf_counter()
             short_term_reflection_tuple = self.short_term_reflection(selected_population) # (response_lst, worse_code_lst, better_code_lst)
+            iter_llm_time += time.perf_counter() - t0
             # Crossover
+            t0 = time.perf_counter()
             crossed_population = self.crossover(short_term_reflection_tuple)
+            iter_llm_time += time.perf_counter() - t0
             # Evaluate
+            t0 = time.perf_counter()
             self.population = self.evaluate_population(crossed_population)
+            iter_eval_time += time.perf_counter() - t0
             # Update
             self.update_iter()
             # Long-term reflection
+            t0 = time.perf_counter()
             self.long_term_reflection([response for response in short_term_reflection_tuple[0]])
+            iter_llm_time += time.perf_counter() - t0
             # Mutate
+            t0 = time.perf_counter()
             mutated_population = self.mutate()
+            iter_llm_time += time.perf_counter() - t0
             # Evaluate
+            t0 = time.perf_counter()
             self.population.extend(self.evaluate_population(mutated_population))
+            iter_eval_time += time.perf_counter() - t0
             # Update
             self.update_iter()
 
+            iter_total = time.perf_counter() - iter_start
+            logging.info(
+                f"[Timing] Iter {iter_tag}-{iter_tag+1}: "
+                f"LLM={iter_llm_time:.1f}s, Eval={iter_eval_time:.1f}s, Total={iter_total:.1f}s"
+            )
+
+        total_time = time.perf_counter() - evolve_start
+        logging.info(f"[Timing] Total evolution: {total_time:.1f}s")
         return self.best_code_overall, self.best_code_path_overall

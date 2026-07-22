@@ -1,6 +1,7 @@
 import hydra
-import logging 
+import logging
 import os
+import time
 from pathlib import Path
 import subprocess
 from utils.utils import init_client, print_hyperlink
@@ -11,6 +12,7 @@ logging.basicConfig(level=logging.INFO)
 
 @hydra.main(version_base=None, config_path="cfg", config_name="config")
 def main(cfg):
+    total_start = time.perf_counter()
     workspace_dir = Path.cwd()
     # Set logging level
     logging.info(f"Workspace: {print_hyperlink(workspace_dir)}")
@@ -24,7 +26,7 @@ def main(cfg):
     short_ref_llm = hydra.utils.instantiate(cfg.llm_short_ref) if cfg.get("llm_short_ref") else None
     crossover_llm = hydra.utils.instantiate(cfg.llm_crossover) if cfg.get("llm_crossover") else None
     mutation_llm = hydra.utils.instantiate(cfg.llm_mutation) if cfg.get("llm_mutation") else None
-    
+
     if cfg.algorithm == "reevo":
         from reevo import ReEvo as LHH
     elif cfg.algorithm == "ael":
@@ -38,15 +40,17 @@ def main(cfg):
     if cfg.algorithm != "reevo":
         lhh = LHH(cfg, ROOT_DIR, client)
     else:
-        lhh = LHH(cfg, ROOT_DIR, client, long_reflector_llm=long_ref_llm, short_reflector_llm=short_ref_llm, 
+        lhh = LHH(cfg, ROOT_DIR, client, long_reflector_llm=long_ref_llm, short_reflector_llm=short_ref_llm,
                   crossover_llm=crossover_llm, mutation_llm=mutation_llm)
-        
+
     best_code_overall, best_code_path_overall = lhh.evolve()
+    logging.info(f"[Timing] Evolve finished in {time.perf_counter() - total_start:.1f}s")
     logging.info(f"Best Code Overall: {best_code_overall}")
     best_path = best_code_path_overall.replace(".py", ".txt").replace("code", "response")
     logging.info(f"Best Code Path Overall: {print_hyperlink(best_path, best_code_path_overall)}")
-    
+
     # Run validation and redirect stdout to a file "best_code_overall_stdout.txt"
+    val_start = time.perf_counter()
     with open(f"{ROOT_DIR}/problems/{cfg.problem.problem_name}/gpt.py", 'w', encoding="utf-8") as file:
         file.writelines(best_code_overall + '\n')
     test_script = f"{ROOT_DIR}/problems/{cfg.problem.problem_name}/eval.py"
@@ -54,8 +58,9 @@ def main(cfg):
     logging.info(f"Running validation script...: {print_hyperlink(test_script)}")
     with open(test_script_stdout, 'w', encoding="utf-8") as stdout:
         subprocess.run(["python", test_script, "-1", ROOT_DIR, "val"], stdout=stdout)
+    logging.info(f"[Timing] Validation finished in {time.perf_counter() - val_start:.1f}s")
     logging.info(f"Validation script finished. Results are saved in {print_hyperlink(test_script_stdout)}.")
-    
+
     # Print the results
     with open(test_script_stdout, 'r', encoding="utf-8") as file:
         for line in file.readlines():
@@ -67,6 +72,9 @@ def main(cfg):
         outputs_latest.unlink()
     outputs_latest.symlink_to(workspace_dir.absolute(), target_is_directory=True)
     logging.info(f"Updated latest symlink -> {workspace_dir}")
+
+    total_elapsed = time.perf_counter() - total_start
+    logging.info(f"[Timing] Total runtime: {total_elapsed:.1f}s")
 
 if __name__ == "__main__":
     main()

@@ -62,12 +62,18 @@ def simulate(alpha_nodes, sigma_nodes, tf, initial_state):
         # 无量纲形式: 时间轴转换为 τ = t / T0
         tf_tau = tf / T0
         dt = tf_tau / (N_STEPS - 1)
+        # 节点分布: 均匀（取消注释下行可切换为 Chebyshev 两端密中间疏）
         t_nodes = np.linspace(0, tf_tau, N_NODES)
+        # i = np.arange(N_NODES); 
+        # t_frac = 0.5 * (1 - np.cos(np.pi * i / (N_NODES - 1))); t_nodes = t_frac * tf_tau
         t_eval = np.linspace(0, tf_tau, N_STEPS)
     else:
         # 有量纲形式: 时间轴为物理秒
         dt = tf / (N_STEPS - 1)
+        # 均匀分布（取消注释下行切换为 Chebyshev）
         t_nodes = np.linspace(0, tf, N_NODES)
+        # i = np.arange(N_NODES); 
+        # t_frac = 0.5 * (1 - np.cos(np.pi * i / (N_NODES - 1))); t_nodes = t_frac * tf
         t_eval = np.linspace(0, tf, N_STEPS)
 
     states = np.zeros((N_STEPS, 6))
