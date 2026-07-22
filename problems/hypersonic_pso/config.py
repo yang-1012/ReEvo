@@ -37,7 +37,7 @@ class Config:
 
     # ---- 积分参数 ----
     n_steps: int = 1000             # 积分步数
-    n_nodes: int = 20               # 控制节点数
+    n_nodes: int = 10               # 控制节点数
     normalized: bool = True         # True=无量纲, False=有量纲
 
     # ---- 控制边界 ----

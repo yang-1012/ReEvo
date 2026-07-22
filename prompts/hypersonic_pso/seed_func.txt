@@ -1,11 +1,25 @@
 def pso_update_v1(vel, pos, pbest_pos, pbest_val, gbest_pos, gbest_val, lb, ub, iter_num, max_iter):
-    """Standard PSO velocity update with Clerc contraction factor."""
-    pop_size, dim = vel.shape
-    r1 = np.random.uniform(size=(pop_size, dim))
-    r2 = np.random.uniform(size=(pop_size, dim))
-    w = 0.729
-    c1 = 1.494
-    c2 = 1.494
-    cognitive = c1 * r1 * (pbest_pos - pos)
-    social = c2 * r2 * (gbest_pos - pos)
-    return w * vel + cognitive + social
+    """Baseline: same PSO params for all groups."""
+    pop_size = vel.shape[0]
+    n_nodes = (vel.shape[1] - 1) // 2  # alpha and sigma have equal count
+
+    # Slice into three physical groups
+    vel_a, vel_s, vel_t = vel[:, :n_nodes], vel[:, n_nodes:-1], vel[:, -1:]
+    pos_a, pos_s, pos_t = pos[:, :n_nodes], pos[:, n_nodes:-1], pos[:, -1:]
+    pbest_a, pbest_s, pbest_t = pbest_pos[:, :n_nodes], pbest_pos[:, n_nodes:-1], pbest_pos[:, -1:]
+    gbest_a, gbest_s, gbest_t = gbest_pos[:n_nodes], gbest_pos[n_nodes:-1], gbest_pos[-1:]
+
+    w, c1, c2 = 0.729, 1.494, 1.494
+    r1 = np.random.rand(pop_size, n_nodes)
+    r2 = np.random.rand(pop_size, n_nodes)
+    new_vel_a = w * vel_a + c1 * r1 * (pbest_a - pos_a) + c2 * r2 * (gbest_a - pos_a)
+
+    r1 = np.random.rand(pop_size, n_nodes)
+    r2 = np.random.rand(pop_size, n_nodes)
+    new_vel_s = w * vel_s + c1 * r1 * (pbest_s - pos_s) + c2 * r2 * (gbest_s - pos_s)
+
+    r1 = np.random.rand(pop_size, 1)
+    r2 = np.random.rand(pop_size, 1)
+    new_vel_t = w * vel_t + c1 * r1 * (pbest_t - pos_t) + c2 * r2 * (gbest_t - pos_t)
+
+    return np.concatenate([new_vel_a, new_vel_s, new_vel_t], axis=1)

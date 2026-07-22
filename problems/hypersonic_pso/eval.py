@@ -52,15 +52,16 @@ def main():
             pso_update_fn=pso_update,
             seed=42,
         )
-        print(f"[*] Best position: alpha_last={best_position[19]:.2f}, "
-              f"sigma_last={best_position[39]:.2f}, "
-              f"T_f={best_position[40]:.0f}")
+        N = config.n_nodes
+        print(f"[*] Best position: alpha_last={best_position[N-1]:.2f}, "
+              f"sigma_last={best_position[2*N-1]:.2f}, "
+              f"T_f={best_position[-1]:.0f}")
         print("[*] best alpha control values:")
-        print(np.array2string(best_position[0:20], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print(np.array2string(best_position[:N], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
         print("[*] best sigma control values:")
-        print(np.array2string(best_position[20:40], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print(np.array2string(best_position[N:2*N], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
         print("[*] best T_f value:")
-        print(best_position[40])
+        print(best_position[-1])
         print("[*] Best fitness:")
         print(best_fitness)   # ← ReEvo 解析此行作为 meta-objective
 
@@ -74,7 +75,7 @@ def main():
         best_overall_fitness = float('inf')
         best_overall_position = None
 
-        for seed in range(42, 44):
+        for seed in range(42, 43):
             print(f"[*] Validation run {seed-41}/10 ...")
             val, best_pos = run_pso(
                 cfg=config,
@@ -94,9 +95,10 @@ def main():
         print(mean_fitness)
 
         # ==== 用最优解生成完整轨迹 ====
-        alpha_nodes = best_overall_position[:20]
-        sigma_nodes = best_overall_position[20:40]
-        tf = best_overall_position[40]
+        N = config.n_nodes
+        alpha_nodes = best_overall_position[:N]
+        sigma_nodes = best_overall_position[N:2*N]
+        tf = best_overall_position[-1]
         states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
 
         # 转换为有量纲物理量

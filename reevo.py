@@ -4,6 +4,7 @@ import subprocess
 import numpy as np
 import os
 from omegaconf import DictConfig
+from importlib import import_module
 
 from utils.utils import *
 from utils.llm_client.base import BaseClient
@@ -70,6 +71,21 @@ class ReEvo:
         self.seed_func = file_to_string(f'{problem_prompt_path}/seed_func.txt')
         self.func_signature = file_to_string(f'{problem_prompt_path}/func_signature.txt')
         self.func_desc = file_to_string(f'{problem_prompt_path}/func_desc.txt')
+        # 注入问题配置到 func_desc（n_nodes, 变量边界等）
+        try:
+            prob_config = import_module(f'problems.{self.problem}.config').config
+            self.func_desc = self.func_desc.format(
+                n_nodes=prob_config.n_nodes,
+                n_var=prob_config.n_nodes * 2 + 1,
+                alpha_min=prob_config.alpha_min,
+                alpha_max=prob_config.alpha_max,
+                sigma_min=prob_config.sigma_min,
+                sigma_max=prob_config.sigma_max,
+                tf_min=prob_config.tf_min,
+                tf_max=prob_config.tf_max,
+            )
+        except (ImportError, AttributeError):
+            pass  # 某些问题可能没有 config 注入
         if os.path.exists(f'{problem_prompt_path}/external_knowledge.txt'):
             self.external_knowledge = file_to_string(f'{problem_prompt_path}/external_knowledge.txt')
             self.long_term_reflection_str = self.external_knowledge

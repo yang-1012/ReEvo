@@ -83,4 +83,4 @@ def compute_heat_flux(rho: float, V: float) -> float:
         热流密度 (W/m²)
     """
     k = 1.7415e-4
-    return k * np.sqrt(rho / R_NOSE) * V ** 2.80
+    return k * np.sqrt(rho / R_NOSE) * V ** 2.85
