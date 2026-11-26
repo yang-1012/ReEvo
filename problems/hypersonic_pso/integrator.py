@@ -2,6 +2,7 @@
 RK4 trajectory integrator with control interpolation.
 """
 import numpy as np
+from numba import njit
 
 from config import config
 from dynamics import dynamic
@@ -13,6 +14,7 @@ NORMALIZED = config.normalized
 T0 = config.t0               # 特征时间 (仅无量纲时使用)
 
 
+@njit(cache=True)
 def interp(t, t_nodes, alpha_nodes, sigma_nodes):
     """线性插值获取当前时刻的控制值
 
@@ -29,6 +31,7 @@ def interp(t, t_nodes, alpha_nodes, sigma_nodes):
     return alpha, sigma
 
 
+@njit(cache=True)
 def rk4_step(state, alpha, sigma, dt):
     """四阶 Runge-Kutta 单步积分
 
@@ -43,6 +46,7 @@ def rk4_step(state, alpha, sigma, dt):
     return state + (dt / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4)
 
 
+@njit(cache=True)
 def simulate(alpha_nodes, sigma_nodes, tf, initial_state):
     """完整轨迹积分
 

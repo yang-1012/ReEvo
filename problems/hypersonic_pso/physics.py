@@ -4,6 +4,7 @@ Constants are imported from config at module level.
 All functions are pure (no side effects, no global state).
 """
 import numpy as np
+from numba import njit
 
 from config import config
 
@@ -18,6 +19,7 @@ R_NOSE = config.r_nose
 V_SOUND = config.v_sound
 
 
+@njit(cache=True)
 def compute_density(h: float) -> float:
     """指数大气模型 ρ(h) = ρ₀ · exp(-h / H)
 
@@ -29,6 +31,7 @@ def compute_density(h: float) -> float:
     return RHO0 * np.exp(-h / H_SCALE)
 
 
+@njit(cache=True)
 def compute_coeffs(alpha_deg: float, V: float) -> tuple[float, float]:
     """CAV-H 升力/阻力系数经验公式
 
@@ -45,6 +48,7 @@ def compute_coeffs(alpha_deg: float, V: float) -> tuple[float, float]:
     return Cl, Cd
 
 
+@njit(cache=True)
 def compute_lift(alpha_deg: float, V: float, rho: float) -> float:
     """升力 L = 0.5 · ρ · V² · S_ref · Cl
 
@@ -59,6 +63,7 @@ def compute_lift(alpha_deg: float, V: float, rho: float) -> float:
     return 0.5 * rho * V ** 2 * S_REF * Cl
 
 
+@njit(cache=True)
 def compute_drag(alpha_deg: float, V: float, rho: float) -> float:
     """阻力 D = 0.5 · ρ · V² · S_ref · Cd
 
@@ -73,6 +78,7 @@ def compute_drag(alpha_deg: float, V: float, rho: float) -> float:
     return 0.5 * rho * V ** 2 * S_REF * Cd
 
 
+@njit(cache=True)
 def compute_heat_flux(rho: float, V: float) -> float:
     """Sutton-Graves 驻点热流密度
 

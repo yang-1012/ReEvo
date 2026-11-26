@@ -3,6 +3,7 @@ Multi-objective fitness function for hypersonic trajectory optimization.
 Lower is better. Returns inf for invalid trajectories.
 """
 import numpy as np
+from numba import njit
 
 from config import config
 from physics import (
@@ -43,6 +44,7 @@ Q_DOT_NORM = 100000.0
 Q_NORM = 10000.0
 
 
+@njit(cache=True)
 def _to_physical(states, controls):
     """将状态转换为有量纲物理量
 
@@ -69,6 +71,7 @@ def _to_physical(states, controls):
     return h, V, lon, lat, gamma, alpha_deg, sigma_deg
 
 
+@njit(cache=True)
 def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     """计算综合适应度（越小越好）
 
@@ -138,17 +141,25 @@ def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     # ==== 5.3 控制平滑度代价 F_ctrl ====
     if alpha_nodes is not None and sigma_nodes is not None:
         # 节点间的跳变：直接惩罚相邻控制节点的差值
-        dalpha_sum = np.sum(np.abs(np.diff(alpha_nodes)))
-        dsigma_sum = np.sum(np.abs(np.diff(sigma_nodes)))
+        dalpha_sum = 0.0
+        dsigma_sum = 0.0
+        for i in range(1, len(alpha_nodes)):
+            dalpha_sum += abs(alpha_nodes[i] - alpha_nodes[i - 1])
+        for i in range(1, len(sigma_nodes)):
+            dsigma_sum += abs(sigma_nodes[i] - sigma_nodes[i - 1])
         n_intervals = N_NODES  # 使用 N_NODES 作为归一化分母
         dalpha_avg = dalpha_sum / n_intervals
         dsigma_avg = dsigma_sum / n_intervals
     else:
         # 回退：插值步变化率（除以 tf）
-        dalpha = np.diff(alpha_deg)
-        dsigma = np.diff(sigma_deg)
-        dalpha_avg = np.sum(np.abs(dalpha)) / tf
-        dsigma_avg = np.sum(np.abs(dsigma)) / tf
+        dalpha_sum = 0.0
+        dsigma_sum = 0.0
+        for i in range(1, len(alpha_deg)):
+            dalpha_sum += abs(alpha_deg[i] - alpha_deg[i - 1])
+        for i in range(1, len(sigma_deg)):
+            dsigma_sum += abs(sigma_deg[i] - sigma_deg[i - 1])
+        dalpha_avg = dalpha_sum / tf
+        dsigma_avg = dsigma_sum / tf
     control_cost = (dalpha_avg + dsigma_avg) * W_CTRL
 
     # ==== 5.4 轨迹平滑度代价 F_smooth ====

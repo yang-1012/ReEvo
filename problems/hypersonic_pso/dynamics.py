@@ -3,6 +3,7 @@
 Provides both dimensional (SI) and dimensionless forms.
 """
 import numpy as np
+from numba import njit
 
 from config import config
 from physics import (
@@ -18,6 +19,7 @@ OMEGA_BAR = config.omega_char  # 特征角速度
 NORMALIZED = config.normalized  # 默认使用无量纲形式
 
 
+@njit(cache=True)
 def dynamic_dim(t, state, alpha_deg, sigma_deg):
     """有量纲 3-DOF 旋转地球运动方程 (SI 单位制)
 
@@ -95,6 +97,7 @@ def dynamic_dim(t, state, alpha_deg, sigma_deg):
     return np.array([dr_dt, dlon_dt, dphi_dt, dV_dt, dgamma_dt, dpsi_dt])
 
 
+@njit(cache=True)
 def dynamic_norm(tau, state, alpha_deg, sigma_deg):
     """无量纲 3-DOF 旋转地球运动方程
 
@@ -184,6 +187,7 @@ def dynamic_norm(tau, state, alpha_deg, sigma_deg):
     return np.array([dr_dtau, dlon_dtau, dphi_dtau, dV_dtau, dgamma_dtau, dpsi_dtau])
 
 
+@njit(cache=True)
 def dynamic(t, state, alpha_deg, sigma_deg):
     """运动方程派发入口
 
