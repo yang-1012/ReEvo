@@ -52,15 +52,16 @@ def main():
             pso_update_fn=pso_update,
             seed=42,
         )
-        print(f"[*] Best position: alpha_last={best_position[19]:.2f}, "
-              f"sigma_last={best_position[39]:.2f}, "
-              f"T_f={best_position[40]:.0f}")
+        n_nodes = config.n_nodes
+        print(f"[*] Best position: alpha_last={best_position[n_nodes - 1]:.2f}, "
+              f"sigma_last={best_position[2 * n_nodes - 1]:.2f}, "
+              f"T_f={best_position[-1]:.0f}")
         print("[*] best alpha control values:")
-        print(np.array2string(best_position[0:20], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print(np.array2string(best_position[:n_nodes], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
         print("[*] best sigma control values:")
-        print(np.array2string(best_position[20:40], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
+        print(np.array2string(best_position[n_nodes:2 * n_nodes], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
         print("[*] best T_f value:")
-        print(best_position[40])
+        print(best_position[-1])
         print("[*] Best fitness:")
         print(best_fitness)   # ← ReEvo 解析此行作为 meta-objective
 
@@ -94,9 +95,10 @@ def main():
         print(mean_fitness)
 
         # ==== 用最优解生成完整轨迹 ====
-        alpha_nodes = best_overall_position[:20]
-        sigma_nodes = best_overall_position[20:40]
-        tf = best_overall_position[40]
+        n_nodes = config.n_nodes
+        alpha_nodes = best_overall_position[:n_nodes]
+        sigma_nodes = best_overall_position[n_nodes:2 * n_nodes]
+        tf = best_overall_position[-1]
         states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
 
         # 转换为有量纲物理量

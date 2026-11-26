@@ -15,10 +15,10 @@ VC = config.vc
 T0 = config.t0
 
 # 维度
-DIM_ALPHA = config.n_nodes           # 20
-DIM_SIGMA = config.n_nodes           # 20
+DIM_ALPHA = config.n_nodes
+DIM_SIGMA = config.n_nodes
 DIM_TF = 1
-DIM = DIM_ALPHA + DIM_SIGMA + DIM_TF  # 41
+DIM = DIM_ALPHA + DIM_SIGMA + DIM_TF
 
 # 控制边界
 LB = np.array([config.alpha_min] * DIM_ALPHA
@@ -70,14 +70,14 @@ def evaluate_particle(position):
 
     Args:
         position: (DIM,) 粒子位置
-            position[:20]    = 攻角节点
-            position[20:40]  = 倾侧角节点
-            position[40]     = 终端时间 T_f
+            position[:DIM_ALPHA]                       = 攻角节点
+            position[DIM_ALPHA:DIM_ALPHA + DIM_SIGMA] = 倾侧角节点
+            position[-1]                              = 终端时间 T_f
     Returns:
         float: 适应度值，无效返回 inf
     """
     alpha_nodes = position[:DIM_ALPHA]
-    sigma_nodes = position[DIM_SIGMA:DIM_ALPHA + DIM_SIGMA]
+    sigma_nodes = position[DIM_ALPHA:DIM_ALPHA + DIM_SIGMA]
     tf = position[DIM - 1]
 
     states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
@@ -111,17 +111,21 @@ def run_pso(cfg, pso_update_fn, seed=42):
     gbest_pos = np.zeros(DIM)
     gbest_val = float('inf')
 
+    # 评估所有粒子
+    for i in range(pop_size):
+        fitness = evaluate_particle(pos[i])
+        if fitness < pbest_val[i]:
+            pbest_val[i] = fitness
+            pbest_pos[i] = pos[i].copy()
+        if fitness < gbest_val:
+            gbest_val = fitness
+            gbest_pos = pos[i].copy()
+
     # ---- 主循环 ----
     for iteration in range(max_iter):
-        # 评估所有粒子
-        for i in range(pop_size):
-            fitness = evaluate_particle(pos[i])
-            if fitness < pbest_val[i]:
-                pbest_val[i] = fitness
-                pbest_pos[i] = pos[i].copy()
-            if fitness < gbest_val:
-                gbest_val = fitness
-                gbest_pos = pos[i].copy()
+
+        if not np.isfinite(gbest_val):
+            return float("inf"), pos[0].copy()
 
         # 调用 LLM 生成的更新函数
         new_vel = pso_update_fn(
@@ -137,13 +141,14 @@ def run_pso(cfg, pso_update_fn, seed=42):
         pos = pos + vel
         pos = np.clip(pos, LB, UB)
 
-    # ---- 最终评估 ----
-    for i in range(pop_size):
-        fitness = evaluate_particle(pos[i])
-        if fitness < pbest_val[i]:
-            pbest_val[i] = fitness
-        if fitness < gbest_val:
-            gbest_val = fitness
-            gbest_pos = pos[i].copy()
+        # ---- 评估更新后的粒子并更新最优值 ----
+        for i in range(pop_size):
+            fitness = evaluate_particle(pos[i])
+            if fitness < pbest_val[i]:
+                pbest_val[i] = fitness
+                pbest_pos[i] = pos[i].copy()
+            if fitness < gbest_val:
+                gbest_val = fitness
+                gbest_pos = pos[i].copy()
 
     return gbest_val, gbest_pos

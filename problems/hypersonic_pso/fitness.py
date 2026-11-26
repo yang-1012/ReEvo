@@ -15,7 +15,6 @@ from physics import (
 VC = config.vc
 T0 = config.t0
 NORMALIZED = config.normalized
-N_NODES = config.n_nodes
 
 # 目标点
 TARGET_LON = np.deg2rad(config.target_lon_deg)
@@ -147,7 +146,7 @@ def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
             dalpha_sum += abs(alpha_nodes[i] - alpha_nodes[i - 1])
         for i in range(1, len(sigma_nodes)):
             dsigma_sum += abs(sigma_nodes[i] - sigma_nodes[i - 1])
-        n_intervals = N_NODES  # 使用 N_NODES 作为归一化分母
+        n_intervals = len(alpha_nodes)  # 使用实际控制节点数作为归一化分母
         dalpha_avg = dalpha_sum / n_intervals
         dsigma_avg = dsigma_sum / n_intervals
     else:

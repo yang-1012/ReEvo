@@ -9,7 +9,6 @@ from dynamics import dynamic
 
 # ---- 模块级常量绑定 ----
 N_STEPS = config.n_steps     # 积分步数
-N_NODES = config.n_nodes     # 控制节点数
 NORMALIZED = config.normalized
 T0 = config.t0               # 特征时间 (仅无量纲时使用)
 
@@ -62,16 +61,21 @@ def simulate(alpha_nodes, sigma_nodes, tf, initial_state):
         states:   状态历史 (N_STEPS, 6)
         controls: 控制历史 (N_STEPS, 2) = [alpha, sigma]
     """
+    # 从实际输入推导节点数，避免配置变化后 Numba 缓存旧的模块级常量
+    n_nodes = len(alpha_nodes)
+    if len(sigma_nodes) != n_nodes:
+        raise ValueError("alpha_nodes and sigma_nodes must have the same length")
+
     if NORMALIZED:
         # 无量纲形式: 时间轴转换为 τ = t / T0
         tf_tau = tf / T0
         dt = tf_tau / (N_STEPS - 1)
-        t_nodes = np.linspace(0, tf_tau, N_NODES)
+        t_nodes = np.linspace(0, tf_tau, n_nodes)
         t_eval = np.linspace(0, tf_tau, N_STEPS)
     else:
         # 有量纲形式: 时间轴为物理秒
         dt = tf / (N_STEPS - 1)
-        t_nodes = np.linspace(0, tf, N_NODES)
+        t_nodes = np.linspace(0, tf, n_nodes)
         t_eval = np.linspace(0, tf, N_STEPS)
 
     states = np.zeros((N_STEPS, 6))

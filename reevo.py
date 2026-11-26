@@ -17,8 +17,8 @@ class ReEvo:
         generator_llm: BaseClient, 
         reflector_llm: Optional[BaseClient] = None,
         
-        # Support setting different LLMs for each of the four operators: 
-        # Short-term Reflection, Long-term Reflection, Crossover, Mutation
+        # 支持为以下四种算子分别设置不同的 LLM：
+        # 短期反思、长期反思、交叉、变异
         short_reflector_llm: Optional[BaseClient] = None,
         long_reflector_llm: Optional[BaseClient] = None,
         crossover_llm: Optional[BaseClient] = None,
@@ -63,8 +63,8 @@ class ReEvo:
         self.prompt_dir = f"{self.root_dir}/prompts"
         self.output_file = f"{self.root_dir}/problems/{self.problem}/gpt.py"
         
-        # Loading all text prompts
-        # Problem-specific prompt components
+        # 加载所有文本提示词
+        # 特定问题的提示词组件
         prompt_path_suffix = "_black_box" if self.problem_type == "black_box" else ""
         problem_prompt_path = f'{self.prompt_dir}/{self.problem}{prompt_path_suffix}'
         self.seed_func = file_to_string(f'{problem_prompt_path}/seed_func.txt')
@@ -77,11 +77,11 @@ class ReEvo:
             self.external_knowledge = ""
         
         
-        # Common prompts
+        # 通用提示词
         self.system_generator_prompt = file_to_string(f'{self.prompt_dir}/common/system_generator.txt')
         self.system_reflector_prompt = file_to_string(f'{self.prompt_dir}/common/system_reflector.txt')
-        self.user_reflector_st_prompt = file_to_string(f'{self.prompt_dir}/common/user_reflector_st.txt') if self.problem_type != "black_box" else file_to_string(f'{self.prompt_dir}/common/user_reflector_st_black_box.txt') # shrot-term reflection
-        self.user_reflector_lt_prompt = file_to_string(f'{self.prompt_dir}/common/user_reflector_lt.txt') # long-term reflection
+        self.user_reflector_st_prompt = file_to_string(f'{self.prompt_dir}/common/user_reflector_st.txt') if self.problem_type != "black_box" else file_to_string(f'{self.prompt_dir}/common/user_reflector_st_black_box.txt') # 短期反思
+        self.user_reflector_lt_prompt = file_to_string(f'{self.prompt_dir}/common/user_reflector_lt.txt') # 长期反思
         self.crossover_prompt = file_to_string(f'{self.prompt_dir}/common/crossover.txt')
         self.mutation_prompt = file_to_string(f'{self.prompt_dir}/common/mutation.txt')
         self.user_generator_prompt = file_to_string(f'{self.prompt_dir}/common/user_generator.txt').format(
@@ -94,15 +94,15 @@ class ReEvo:
             func_name=self.func_name,
         )
 
-        # Flag to print prompts
-        self.print_crossover_prompt = True # Print crossover prompt for the first iteration
-        self.print_mutate_prompt = True # Print mutate prompt for the first iteration
-        self.print_short_term_reflection_prompt = True # Print short-term reflection prompt for the first iteration
-        self.print_long_term_reflection_prompt = True # Print long-term reflection prompt for the first iteration
+        # 控制是否打印提示词的标志
+        self.print_crossover_prompt = True # 在第一次迭代时打印交叉提示词
+        self.print_mutate_prompt = True # 在第一次迭代时打印变异提示词
+        self.print_short_term_reflection_prompt = True # 在第一次迭代时打印短期反思提示词
+        self.print_long_term_reflection_prompt = True # 在第一次迭代时打印长期反思提示词
 
 
     def init_population(self) -> None:
-        # Evaluate the seed function, and set it as Elite
+        # 评估种子函数，并将其设为精英个体
         logging.info("Evaluating seed function...")
         code = extract_code_from_generator(self.seed_func).replace("v1", "v2")
         logging.info("Seed function code: \n" + code)
@@ -115,41 +115,41 @@ class ReEvo:
         self.seed_ind = seed_ind
         self.population = self.evaluate_population([seed_ind])
 
-        # If seed function is invalid, stop
+        # 如果种子函数无效，则停止运行
         if not self.seed_ind["exec_success"]:
             raise RuntimeError(f"Seed function is invalid. Please check the stdout file in {os.getcwd()}.")
 
         self.update_iter()
         
-        # Generate responses
+        # 生成响应
         system = self.system_generator_prompt
         user = self.user_generator_prompt + "\n" + self.seed_prompt + "\n" + self.long_term_reflection_str
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         logging.info("Initial Population Prompt: \nSystem Prompt: \n" + system + "\nUser Prompt: \n" + user)
 
-        responses = self.generator_llm.multi_chat_completion([messages], self.cfg.init_pop_size, temperature = self.generator_llm.temperature + 0.3) # Increase the temperature for diverse initial population
+        responses = self.generator_llm.multi_chat_completion([messages], self.cfg.init_pop_size, temperature = self.generator_llm.temperature + 0.3) # 提高温度以增加初始种群的多样性
         population = [self.response_to_individual(response, response_id) for response_id, response in enumerate(responses)]
 
-        # Run code and evaluate population
+        # 运行代码并评估种群
         population = self.evaluate_population(population)
 
-        # Update iteration
+        # 更新迭代状态
         self.population = population
         self.update_iter()
 
     
     def response_to_individual(self, response: str, response_id: int, file_name: str=None) -> dict:
         """
-        Convert response to individual
+        将响应转换为个体
         """
-        # Write response to file
+        # 将响应写入文件
         file_name = f"problem_iter{self.iteration}_response{response_id}.txt" if file_name is None else file_name + ".txt"
         with open(file_name, 'w', encoding="utf-8") as file:
             file.writelines(response + '\n')
 
         code = extract_code_from_generator(response)
 
-        # Extract code and description from response
+        # 从响应中提取代码和描述
         std_out_filepath = f"problem_iter{self.iteration}_stdout{response_id}.txt" if file_name is None else file_name + "_stdout.txt"
         
         individual = {
@@ -162,7 +162,7 @@ class ReEvo:
 
     def mark_invalid_individual(self, individual: dict, traceback_msg: str) -> dict:
         """
-        Mark an individual as invalid.
+        将个体标记为无效。
         """
         individual["exec_success"] = False
         individual["obj"] = float("inf")
@@ -172,13 +172,13 @@ class ReEvo:
 
     def evaluate_population(self, population: list[dict]) -> list[float]:
         """
-        Evaluate population by running code in parallel and computing objective values.
+        通过并行运行代码并计算目标值来评估种群。
         """
         inner_runs = []
-        # Run code to evaluate
+        # 运行代码进行评估
         for response_id in range(len(population)):
             self.function_evals += 1
-            # Skip if response is invalid
+            # 如果响应无效，则跳过
             if population[response_id]["code"] is None:
                 population[response_id] = self.mark_invalid_individual(population[response_id], "Invalid response!")
                 inner_runs.append(None)
@@ -189,17 +189,17 @@ class ReEvo:
             try:
                 process = self._run_code(population[response_id], response_id)
                 inner_runs.append(process)
-            except Exception as e: # If code execution fails
+            except Exception as e: # 如果代码执行失败
                 logging.info(f"Error for response_id {response_id}: {e}")
                 population[response_id] = self.mark_invalid_individual(population[response_id], str(e))
                 inner_runs.append(None)
         
-        # Update population with objective values
+        # 使用目标值更新种群
         for response_id, inner_run in enumerate(inner_runs):
-            if inner_run is None: # If code execution fails, skip
+            if inner_run is None: # 如果代码执行失败，则跳过
                 continue
             try:
-                inner_run.communicate(timeout=self.cfg.timeout) # Wait for code execution to finish
+                inner_run.communicate(timeout=self.cfg.timeout) # 等待代码执行完成
             except subprocess.TimeoutExpired as e:
                 logging.info(f"Error for response_id {response_id}: {e}")
                 population[response_id] = self.mark_invalid_individual(population[response_id], str(e))
@@ -208,19 +208,19 @@ class ReEvo:
 
             individual = population[response_id]
             stdout_filepath = individual["stdout_filepath"]
-            with open(stdout_filepath, 'r',encoding="utf-8") as f:  # read the stdout file
+            with open(stdout_filepath, 'r',encoding="utf-8") as f:  # 读取标准输出文件
                 stdout_str = f.read() 
             traceback_msg = filter_traceback(stdout_str)
             
             individual = population[response_id]
-            # Store objective value for each individual
-            if traceback_msg == '': # If execution has no error
+            # 保存每个个体的目标值
+            if traceback_msg == '': # 如果执行过程中没有错误
                 try:
                     individual["obj"] = float(stdout_str.split('\n')[-2]) if self.obj_type == "min" else -float(stdout_str.split('\n')[-2])
                     individual["exec_success"] = True
                 except:
                     population[response_id] = self.mark_invalid_individual(population[response_id], "Invalid std out / objective value!")
-            else: # Otherwise, also provide execution traceback error feedback
+            else: # 否则，同时提供执行时的回溯错误反馈
                 population[response_id] = self.mark_invalid_individual(population[response_id], traceback_msg)
 
             logging.info(f"Iteration {self.iteration}, response_id {response_id}: Objective value: {individual['obj']}")
@@ -229,14 +229,14 @@ class ReEvo:
 
     def _run_code(self, individual: dict, response_id) -> subprocess.Popen:
         """
-        Write code into a file and run eval script.
+        将代码写入文件并运行评估脚本。
         """
         logging.debug(f"Iteration {self.iteration}: Processing Code Run {response_id}")
         
         with open(self.output_file, 'w',encoding="utf-8") as file:
             file.writelines(individual["code"] + '\n')
 
-        # Execute the python file with flags
+        # 使用参数执行 Python 文件
         with open(individual["stdout_filepath"], 'w',encoding="utf-8") as f:
             eval_file_path = f'{self.root_dir}/problems/{self.problem}/eval.py' if self.problem_type != "black_box" else f'{self.root_dir}/problems/{self.problem}/eval_black_box.py' 
             process = subprocess.Popen(['python', '-u', eval_file_path, f'{self.problem_size}', self.root_dir, "train"],
@@ -248,19 +248,19 @@ class ReEvo:
     
     def update_iter(self) -> None:
         """
-        Update after each iteration
+        每次迭代后更新状态
         """
         population = self.population
         objs = [individual["obj"] for individual in population]
         best_obj, best_sample_idx = min(objs), np.argmin(np.array(objs))
         
-        # update best overall
+        # 更新历史全局最优个体
         if self.best_obj_overall is None or best_obj < self.best_obj_overall:
             self.best_obj_overall = best_obj
             self.best_code_overall = population[best_sample_idx]["code"]
             self.best_code_path_overall = population[best_sample_idx]["code_path"]
         
-        # update elitist
+        # 更新精英个体
         if self.elitist is None or best_obj < self.elitist["obj"]:
             self.elitist = population[best_sample_idx]
             logging.info(f"Iteration {self.iteration}: Elitist: {self.elitist['obj']}")
@@ -273,7 +273,7 @@ class ReEvo:
         
     def rank_select(self, population: list[dict]) -> list[dict]:
         """
-        Rank-based selection, select individuals with probability proportional to their rank.
+        基于排名进行选择，个体被选中的概率与其排名相关。
         """
         if self.problem_type == "black_box":
             population = [individual for individual in population if individual["exec_success"] and individual["obj"] < self.seed_ind["obj"]]
@@ -281,11 +281,11 @@ class ReEvo:
             population = [individual for individual in population if individual["exec_success"]]
         if len(population) < 2:
             return None
-        # Sort population by objective value
+        # 按目标值对种群排序
         population = sorted(population, key=lambda x: x["obj"])
         ranks = [i for i in range(len(population))]
         probs = [1 / (rank + 1 + len(population)) for rank in ranks]
-        # Normalize probabilities
+        # 对概率进行归一化
         probs = [prob / sum(probs) for prob in probs]
         selected_population = []
         trial = 0
@@ -301,10 +301,10 @@ class ReEvo:
     
     def random_select(self, population: list[dict]) -> list[dict]:
         """
-        Random selection, select individuals with equal probability.
+        随机选择，以相同概率选择个体。
         """
         selected_population = []
-        # Eliminate invalid individuals
+        # 剔除无效个体
         if self.problem_type == "black_box":
             population = [individual for individual in population if individual["exec_success"] and individual["obj"] < self.seed_ind["obj"]]
         else:
@@ -315,7 +315,7 @@ class ReEvo:
         while len(selected_population) < 2 * self.cfg.pop_size:
             trial += 1
             parents = np.random.choice(population, size=2, replace=False)
-            # If two parents have the same objective value, consider them as identical; otherwise, add them to the selected population
+            # 如果两个父代的目标值相同，则将其视为相同个体；否则将其加入选中的种群
             if parents[0]["obj"] != parents[1]["obj"]:
                 selected_population.extend(parents)
             if trial > 1000:
@@ -324,15 +324,15 @@ class ReEvo:
 
     def gen_short_term_reflection_prompt(self, ind1: dict, ind2: dict) -> tuple[list[dict], str, str]:
         """
-        Short-term reflection before crossovering two individuals.
+        在两个个体交叉前进行短期反思。
         """
         if ind1["obj"] == ind2["obj"]:
             print(ind1["code"], ind2["code"])
             raise ValueError("Two individuals to crossover have the same objective value!")
-        # Determine which individual is better or worse
+        # 判断哪个个体更好、哪个个体更差
         if ind1["obj"] < ind2["obj"]:
             better_ind, worse_ind = ind1, ind2
-        else: # robust in rare cases where two individuals have the same objective value
+        else: # 对少见的边界情况保持稳健
             better_ind, worse_ind = ind2, ind1
 
         worse_code = filter_code(worse_ind["code"])
@@ -348,7 +348,7 @@ class ReEvo:
             )
         message = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         
-        # Print reflection prompt for the first iteration
+        # 在第一次迭代时打印反思提示词
         if self.print_short_term_reflection_prompt:
                 logging.info("Short-term Reflection Prompt: \nSystem Prompt: \n" + system + "\nUser Prompt: \n" + user)
                 self.print_short_term_reflection_prompt = False
@@ -357,29 +357,29 @@ class ReEvo:
 
     def short_term_reflection(self, population: list[dict]) -> tuple[list[list[dict]], list[str], list[str]]:
         """
-        Short-term reflection before crossovering two individuals.
+        在两个个体交叉前进行短期反思。
         """
         messages_lst = []
         worse_code_lst = []
         better_code_lst = []
         for i in range(0, len(population), 2):
-            # Select two individuals
+            # 选择两个个体
             parent_1 = population[i]
             parent_2 = population[i+1]
             
-            # Short-term reflection
+            # 短期反思
             messages, worse_code, better_code = self.gen_short_term_reflection_prompt(parent_1, parent_2)
             messages_lst.append(messages)
             worse_code_lst.append(worse_code)
             better_code_lst.append(better_code)
         
-        # Asynchronously generate responses
+        # 异步生成响应
         response_lst = self.short_reflector_llm.multi_chat_completion(messages_lst)
         return response_lst, worse_code_lst, better_code_lst
     
     def long_term_reflection(self, short_term_reflections: list[str]) -> None:
         """
-        Long-term reflection before mutation.
+        在变异前进行长期反思。
         """
         system = self.system_reflector_prompt
         user = self.user_reflector_lt_prompt.format(
@@ -395,7 +395,7 @@ class ReEvo:
         
         self.long_term_reflection_str = self.long_reflector_llm.multi_chat_completion([messages])[0]
         
-        # Write reflections to file
+        # 将反思内容写入文件
         file_name = f"problem_iter{self.iteration}_short_term_reflections.txt"
         with open(file_name, 'w',encoding="utf-8") as file:
             file.writelines("\n".join(short_term_reflections) + '\n')
@@ -409,7 +409,7 @@ class ReEvo:
         reflection_content_lst, worse_code_lst, better_code_lst = short_term_reflection_tuple
         messages_lst = []
         for reflection, worse_code, better_code in zip(reflection_content_lst, worse_code_lst, better_code_lst):
-            # Crossover
+            # 交叉
             system = self.system_generator_prompt
             func_signature0 = self.func_signature.format(version=0)
             func_signature1 = self.func_signature.format(version=1)
@@ -425,12 +425,12 @@ class ReEvo:
             messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
             messages_lst.append(messages)
             
-            # Print crossover prompt for the first iteration
+            # 在第一次迭代时打印交叉提示词
             if self.print_crossover_prompt:
                 logging.info("Crossover Prompt: \nSystem Prompt: \n" + system + "\nUser Prompt: \n" + user)
                 self.print_crossover_prompt = False
         
-        # Asynchronously generate responses
+        # 异步生成响应
         response_lst = self.crossover_llm.multi_chat_completion(messages_lst)
         crossed_population = [self.response_to_individual(response, response_id) for response_id, response in enumerate(response_lst)]
 
@@ -439,7 +439,7 @@ class ReEvo:
 
 
     def mutate(self) -> list[dict]:
-        """Elitist-based mutation. We only mutate the best individual to generate n_pop new individuals."""
+        """基于精英个体进行变异，仅对最优个体变异以生成 n_pop 个新个体。"""
         system = self.system_generator_prompt
         func_signature1 = self.func_signature.format(version=1) 
         user = self.mutation_prompt.format(
@@ -460,29 +460,29 @@ class ReEvo:
 
     def evolve(self):
         while self.function_evals < self.cfg.max_fe:
-            # If all individuals are invalid, stop
+            # 如果所有个体均无效，则停止运行
             if all([not individual["exec_success"] for individual in self.population]):
                 raise RuntimeError(f"All individuals are invalid. Please check the stdout files in {os.getcwd()}.")
-            # Select
-            population_to_select = self.population if (self.elitist is None or self.elitist in self.population) else [self.elitist] + self.population # add elitist to population for selection
+            # 选择
+            population_to_select = self.population if (self.elitist is None or self.elitist in self.population) else [self.elitist] + self.population # 将精英个体加入种群以参与选择
             selected_population = self.random_select(population_to_select)
             if selected_population is None:
                 raise RuntimeError("Selection failed. Please check the population.")
-            # Short-term reflection
-            short_term_reflection_tuple = self.short_term_reflection(selected_population) # (response_lst, worse_code_lst, better_code_lst)
-            # Crossover
+            # 短期反思
+            short_term_reflection_tuple = self.short_term_reflection(selected_population) # （反思响应列表、较差代码列表、较优代码列表）
+            # 交叉
             crossed_population = self.crossover(short_term_reflection_tuple)
-            # Evaluate
+            # 评估
             self.population = self.evaluate_population(crossed_population)
-            # Update
+            # 更新
             self.update_iter()
-            # Long-term reflection
+            # 长期反思
             self.long_term_reflection([response for response in short_term_reflection_tuple[0]])
-            # Mutate
+            # 变异
             mutated_population = self.mutate()
-            # Evaluate
+            # 评估
             self.population.extend(self.evaluate_population(mutated_population))
-            # Update
+            # 更新
             self.update_iter()
 
         return self.best_code_overall, self.best_code_path_overall

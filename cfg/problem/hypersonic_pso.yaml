@@ -6,8 +6,8 @@ func_name: pso_update
 description: >
   Optimizing hypersonic glide reentry trajectories for a CAV-H class vehicle
   using Particle Swarm Optimization (PSO). The PSO searches for optimal control
-  profiles (20 angle-of-attack nodes, 20 bank-angle nodes, and terminal flight
-  time) that minimize a composite cost of terminal error, path constraints,
+  profiles (equal-length angle-of-attack and bank-angle node sequences plus
+  terminal flight time) that minimize a composite cost of terminal error, path constraints,
   control smoothness, trajectory smoothness, and flight time. Trajectories are
   evaluated using RK4 integration of 3-DOF rotating-Earth dynamics over 1000
   integration steps.
