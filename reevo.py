@@ -112,6 +112,8 @@ class ReEvo:
             "code": code,
             "response_id": 0,
         }
+        if self.problem == "hypersonic_pso":
+            seed_ind["trajectory_output"] = "seed_best_trajectory.npz"
         self.seed_ind = seed_ind
         self.population = self.evaluate_population([seed_ind])
 
@@ -239,8 +241,11 @@ class ReEvo:
         # 使用参数执行 Python 文件
         with open(individual["stdout_filepath"], 'w',encoding="utf-8") as f:
             eval_file_path = f'{self.root_dir}/problems/{self.problem}/eval.py' if self.problem_type != "black_box" else f'{self.root_dir}/problems/{self.problem}/eval_black_box.py' 
+            process_env = os.environ.copy()
+            if individual.get("trajectory_output"):
+                process_env["REEVO_TRAJECTORY_OUTPUT"] = individual["trajectory_output"]
             process = subprocess.Popen(['python', '-u', eval_file_path, f'{self.problem_size}', self.root_dir, "train"],
-                                        stdout=f, stderr=f)
+                                        stdout=f, stderr=f, env=process_env)
 
         block_until_running(individual["stdout_filepath"], log_status=True, iter_num=self.iteration, response_id=response_id)
         return process

@@ -6,6 +6,7 @@ Usage: python eval.py <max_iter> <root_dir> <train|val>
 Called by ReEvo framework as a subprocess.
 The LLM-generated pso_update function is imported from gpt.py.
 """
+import os
 import sys
 import numpy as np
 
@@ -29,6 +30,53 @@ except ImportError:
             "No pso_update function found in gpt.py. "
             "Expected 'pso_update_v2' or 'pso_update'."
         )
+
+
+def save_trajectory(best_position, fitness, output_path):
+    """Simulate and save the complete trajectory for a PSO solution."""
+    from integrator import simulate
+    from pso_solver import INITIAL_STATE
+    from physics import compute_density, compute_heat_flux, compute_lift, compute_drag
+
+    n_nodes = config.n_nodes
+    alpha_nodes = best_position[:n_nodes]
+    sigma_nodes = best_position[n_nodes:2 * n_nodes]
+    tf = best_position[-1]
+    states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
+
+    # 转换为有量纲物理量
+    if config.normalized:
+        r = states[:, 0] * config.r0
+        V_arr = states[:, 3] * config.vc
+    else:
+        r = states[:, 0]
+        V_arr = states[:, 3]
+    h = r - config.r0
+    lon = states[:, 1]
+    lat = states[:, 2]
+    gamma = states[:, 4]
+    psi = states[:, 5]
+
+    alpha_deg = controls[:, 0]
+    sigma_deg = controls[:, 1]
+    t = np.linspace(0, tf, len(h))
+
+    # 计算路径约束
+    rho = np.array([compute_density(hi) for hi in h])
+    q_dot = np.array([compute_heat_flux(rho[i], V_arr[i]) for i in range(len(V_arr))])
+    q = 0.5 * rho * V_arr ** 2
+    L_val = np.array([compute_lift(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
+    D_val = np.array([compute_drag(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
+    load_factor = np.sqrt(L_val ** 2 + D_val ** 2) / (config.mass * config.g0)
+
+    np.savez(output_path,
+             t=t, h=h, V=V_arr, lon=lon, lat=lat, gamma=gamma, psi=psi,
+             alpha=alpha_deg, sigma=sigma_deg,
+             q_dot=q_dot, q=q, load_factor=load_factor, rho=rho,
+             states=states, controls=controls,
+             fitness=fitness,
+             alpha_nodes=alpha_nodes, sigma_nodes=sigma_nodes, tf=tf)
+    print(f"[*] Best trajectory saved to {output_path} (fitness={fitness:.4f})")
 
 
 def main():
@@ -62,15 +110,17 @@ def main():
         print(np.array2string(best_position[n_nodes:2 * n_nodes], precision=4, suppress_small=True, max_line_width=120, floatmode='fixed'))
         print("[*] best T_f value:")
         print(best_position[-1])
+
+        # 仅种子个体设置该环境变量，避免其他训练个体覆盖轨迹文件。
+        trajectory_output = os.environ.get("REEVO_TRAJECTORY_OUTPUT")
+        if trajectory_output:
+            save_trajectory(best_position, best_fitness, trajectory_output)
+
         print("[*] Best fitness:")
         print(best_fitness)   # ← ReEvo 解析此行作为 meta-objective
 
     else:  # mood == 'val'
         # 验证模式: 多次运行取平均，并捕获最优轨迹
-        from integrator import simulate
-        from pso_solver import INITIAL_STATE
-        from physics import compute_density, compute_heat_flux, compute_lift, compute_drag
-
         fitnesses = []
         best_overall_fitness = float('inf')
         best_overall_position = None
@@ -94,47 +144,8 @@ def main():
         print("[*] Mean fitness:")
         print(mean_fitness)
 
-        # ==== 用最优解生成完整轨迹 ====
-        n_nodes = config.n_nodes
-        alpha_nodes = best_overall_position[:n_nodes]
-        sigma_nodes = best_overall_position[n_nodes:2 * n_nodes]
-        tf = best_overall_position[-1]
-        states, controls = simulate(alpha_nodes, sigma_nodes, tf, INITIAL_STATE)
-
-        # 转换为有量纲物理量
-        if config.normalized:
-            r = states[:, 0] * config.r0
-            V_arr = states[:, 3] * config.vc
-        else:
-            r = states[:, 0]
-            V_arr = states[:, 3]
-        h = r - config.r0
-        lon = states[:, 1]
-        lat = states[:, 2]
-        gamma = states[:, 4]
-        psi = states[:, 5]
-
-        alpha_deg = controls[:, 0]
-        sigma_deg = controls[:, 1]
-        t = np.linspace(0, tf, len(h))
-
-        # 计算路径约束
-        rho = np.array([compute_density(hi) for hi in h])
-        q_dot = np.array([compute_heat_flux(rho[i], V_arr[i]) for i in range(len(V_arr))])
-        q = 0.5 * rho * V_arr ** 2
-        L_val = np.array([compute_lift(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
-        D_val = np.array([compute_drag(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
-        load_factor = np.sqrt(L_val ** 2 + D_val ** 2) / (config.mass * config.g0)
-
-        # 保存轨迹数据
-        np.savez("best_trajectory.npz",
-                 t=t, h=h, V=V_arr, lon=lon, lat=lat, gamma=gamma, psi=psi,
-                 alpha=alpha_deg, sigma=sigma_deg,
-                 q_dot=q_dot, q=q, load_factor=load_factor, rho=rho,
-                 states=states, controls=controls,
-                 fitness=best_overall_fitness,
-                 alpha_nodes=alpha_nodes, sigma_nodes=sigma_nodes, tf=tf)
-        print(f"[*] Best trajectory saved to best_trajectory.npz (fitness={best_overall_fitness:.4f})")
+        # ==== 用最优解生成并保存完整轨迹 ====
+        save_trajectory(best_overall_position, best_overall_fitness, "best_trajectory.npz")
 
 
 if __name__ == "__main__":

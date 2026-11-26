@@ -14,6 +14,7 @@ Usage:
     # 只生成特定图表
     python scripts/plot_trajectory.py --type profile
     python scripts/plot_trajectory.py --type dashboard
+    python scripts/plot_trajectory.py --type compare
     python scripts/plot_trajectory.py --type all        # 默认
 """
 
@@ -24,16 +25,16 @@ from pathlib import Path
 import numpy as np
 
 
-def load_trajectory(data_dir: Path) -> dict:
-    """Load best_trajectory.npz from the output directory."""
-    npz_path = data_dir / "best_trajectory.npz"
+def load_trajectory(data_dir: Path, filename: str = "best_trajectory.npz") -> dict:
+    """Load a trajectory npz file from the output directory."""
+    npz_path = data_dir / filename
     if not npz_path.exists():
-        print(f"Error: best_trajectory.npz not found in {data_dir}")
+        print(f"Error: {filename} not found in {data_dir}")
         print("Run optimization with validation first (python main.py ...).")
         sys.exit(1)
 
     data = np.load(npz_path)
-    print(f"Loaded trajectory: fitness={data['fitness']:.4f}, "
+    print(f"Loaded {filename}: fitness={data['fitness']:.4f}, "
           f"tf={float(data['tf']):.1f}s, "
           f"n_steps={len(data['t'])}")
     return {key: data[key] for key in data.files}
@@ -215,7 +216,7 @@ def plot_groundtrack(data: dict, output_path: Path):
     print(f"  Saved: {output_path}")
 
 
-def plot_dashboard(data: dict, output_path: Path):
+def plot_dashboard(data: dict, output_path: Path, solution_label: str = "Best Solution"):
     """综合轨迹看板：2×3 布局"""
     import matplotlib.pyplot as plt
 
@@ -232,7 +233,7 @@ def plot_dashboard(data: dict, output_path: Path):
     n = data["load_factor"]
 
     fig, axes = plt.subplots(2, 3, figsize=(16, 10))
-    fig.suptitle(f"Trajectory Dashboard — Best Solution (fitness={data['fitness']:.4f})",
+    fig.suptitle(f"Trajectory Dashboard — {solution_label} (fitness={data['fitness']:.4f})",
                  fontsize=16, fontweight="bold")
 
     # 1. Altitude vs Time
@@ -294,6 +295,116 @@ def plot_dashboard(data: dict, output_path: Path):
     print(f"  Saved: {output_path}")
 
 
+def _comparison_labels(seed_data: dict, evolved_data: dict):
+    """Build consistent legend labels for comparison plots."""
+    seed_label = f"Seed (fitness={float(seed_data['fitness']):.4f})"
+    evolved_label = f"Evolved (fitness={float(evolved_data['fitness']):.4f})"
+    return seed_label, evolved_label
+
+
+def plot_time_comparison(seed_data: dict, evolved_data: dict, key: str,
+                         ylabel: str, title: str, output_path: Path,
+                         transform=None, limit=None):
+    """Plot one time-series quantity for seed and evolved trajectories."""
+    import matplotlib.pyplot as plt
+
+    transform = transform or (lambda values: values)
+    seed_label, evolved_label = _comparison_labels(seed_data, evolved_data)
+
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.plot(seed_data["t"], transform(seed_data[key]), color="gray", linestyle="--",
+            linewidth=1.6, label=seed_label)
+    ax.plot(evolved_data["t"], transform(evolved_data[key]), color="tab:blue",
+            linewidth=1.6, label=evolved_label)
+    if limit is not None:
+        limit_value, limit_label = limit
+        ax.axhline(limit_value, color="tab:red", linestyle=":", linewidth=1.3,
+                   label=limit_label)
+    ax.set_xlabel("Time (s)", fontsize=12)
+    ax.set_ylabel(ylabel, fontsize=12)
+    ax.set_title(title, fontsize=13)
+    ax.legend(fontsize=9)
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved: {output_path}")
+
+
+def plot_groundtrack_comparison(seed_data: dict, evolved_data: dict, output_path: Path):
+    """Plot seed and evolved ground tracks in one figure."""
+    import matplotlib.pyplot as plt
+
+    seed_lon = np.rad2deg(seed_data["lon"])
+    seed_lat = np.rad2deg(seed_data["lat"])
+    evolved_lon = np.rad2deg(evolved_data["lon"])
+    evolved_lat = np.rad2deg(evolved_data["lat"])
+    seed_label, evolved_label = _comparison_labels(seed_data, evolved_data)
+
+    fig, ax = plt.subplots(figsize=(10, 8))
+    ax.plot(seed_lon, seed_lat, color="gray", linestyle="--", linewidth=1.8,
+            label=seed_label)
+    ax.plot(evolved_lon, evolved_lat, color="tab:blue", linewidth=1.8,
+            label=evolved_label)
+    ax.scatter(seed_lon[0], seed_lat[0], color="green", s=90, marker="o",
+               edgecolors="white", linewidth=1.2, zorder=5, label="Start")
+    ax.scatter(seed_lon[-1], seed_lat[-1], color="gray", s=90, marker="s",
+               edgecolors="white", linewidth=1.2, zorder=5, label="Seed terminal")
+    ax.scatter(evolved_lon[-1], evolved_lat[-1], color="tab:blue", s=90, marker="s",
+               edgecolors="white", linewidth=1.2, zorder=5, label="Evolved terminal")
+    ax.set_xlabel("Longitude (°)", fontsize=12)
+    ax.set_ylabel("Latitude (°)", fontsize=12)
+    ax.set_title("Ground Track Comparison", fontsize=13)
+    ax.legend(fontsize=9)
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    print(f"  Saved: {output_path}")
+
+
+def plot_comparison(seed_data: dict, evolved_data: dict, output_dir: Path):
+    """Generate separate comparison figures for every displayed quantity."""
+    comparisons = [
+        ("h", "Altitude (km)", "Altitude Comparison", "comparison_altitude.png",
+         lambda values: values / 1000.0, None),
+        ("V", "Velocity (m/s)", "Velocity Comparison", "comparison_velocity.png",
+         None, None),
+        ("gamma", "Flight Path Angle (°)", "Flight Path Angle Comparison",
+         "comparison_flightpath.png", np.rad2deg, None),
+        ("alpha", "Angle of Attack α (°)", "Angle of Attack Comparison",
+         "comparison_alpha.png", None, None),
+        ("sigma", "Bank Angle σ (°)", "Bank Angle Comparison",
+         "comparison_sigma.png", None, None),
+        ("q_dot", "Heat Flux (kW/m²)", "Heat Flux Comparison",
+         "comparison_heat_flux.png", lambda values: values / 1000.0,
+         (1000.0, "Limit (1000 kW/m²)")),
+        ("q", "Dynamic Pressure (kPa)", "Dynamic Pressure Comparison",
+         "comparison_dynamic_pressure.png", lambda values: values / 1000.0,
+         (500.0, "Limit (500 kPa)")),
+        ("load_factor", "Load Factor (g)", "Load Factor Comparison",
+         "comparison_load_factor.png", None, (6.0, "Limit (6.0 g)")),
+    ]
+
+    for key, ylabel, title, filename, transform, limit in comparisons:
+        plot_time_comparison(
+            seed_data, evolved_data, key, ylabel, title,
+            output_dir / filename, transform=transform, limit=limit,
+        )
+
+    plot_groundtrack_comparison(
+        seed_data, evolved_data, output_dir / "comparison_groundtrack.png"
+    )
+
+    # Dashboard 保持两条轨迹各自展示，便于并排查看完整结果。
+    plot_dashboard(
+        seed_data, output_dir / "trajectory_dashboard_seed.png", "Seed Solution"
+    )
+    plot_dashboard(
+        evolved_data, output_dir / "trajectory_dashboard_evolved.png", "Evolved Best Solution"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="hypersonic_pso 最优轨迹可视化工具",
@@ -304,7 +415,7 @@ def main():
     parser.add_argument("-o", "--output", type=str, default=None,
                         help="Output directory for plots (default: visualizations/<timestamp>/)")
     parser.add_argument("--type", type=str, default="all",
-                        choices=["all", "profile", "controls", "constraints", "groundtrack", "dashboard"],
+                        choices=["all", "profile", "controls", "constraints", "groundtrack", "dashboard", "compare"],
                         help="Type of plot to generate (default: all)")
     args = parser.parse_args()
 
@@ -328,9 +439,6 @@ def main():
         data_dir = latest.resolve()
         print(f"Using latest run: {data_dir}")
 
-    # Load trajectory data
-    data = load_trajectory(data_dir)
-
     # Determine visualization output directory
     timestamp = data_dir.name
     if args.output:
@@ -341,6 +449,14 @@ def main():
 
     # Generate plots
     plot_type = args.type
+    if plot_type == "compare":
+        seed_data = load_trajectory(data_dir, "seed_best_trajectory.npz")
+        evolved_data = load_trajectory(data_dir, "best_trajectory.npz")
+        plot_comparison(seed_data, evolved_data, viz_dir)
+        print("Done.")
+        return
+
+    data = load_trajectory(data_dir)
     if plot_type in ("all", "profile"):
         plot_profile(data, viz_dir)
         # 保留向下兼容的单文件引用方式
