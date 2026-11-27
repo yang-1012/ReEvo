@@ -8,6 +8,8 @@ description: >
   using Particle Swarm Optimization (PSO). The PSO searches for optimal control
   profiles (equal-length angle-of-attack and bank-angle node sequences plus
   terminal flight time) that minimize a composite cost of terminal error, path constraints,
-  control smoothness, trajectory smoothness, and flight time. Trajectories are
+  control smoothness, trajectory smoothness, flight time, and cumulative exposure
+  to six two-dimensional Gaussian no-fly-zone threat fields, normalized by a
+  straight reference trajectory. Trajectories are
   evaluated using RK4 integration of 3-DOF rotating-Earth dynamics over 1000
   integration steps.

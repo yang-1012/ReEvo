@@ -280,7 +280,7 @@ T_f ∈ [500, 1500] s
 适应度采用**多目标加权求和**形式（越小越好）：
 
 ```
-F_total = F_term + F_path + F_ctrl + F_smooth + F_time
+F_total = F_term + F_path + F_ctrl + F_smooth + F_time + F_threat
 ```
 
 ### 5.1 终端误差代价 F_term
@@ -341,10 +341,48 @@ smooth_cost = (track + dtrack) × 0.0762
 time_cost = T_f / 1000 × 1.0
 ```
 
-### 5.6 总代价
+### 5.6 禁飞区威胁代价 F_threat
+
+六个禁飞区采用经纬度二维高斯威胁场。第 `i` 个禁飞区的经度和纬度方向共用同一角尺度 `sigma_i`；公式中的 `lon`、`lat` 和 `sigma_i` 均以度为单位。单点威胁和多禁飞区瞬时总威胁为：
 
 ```python
-F_total = term_cost + path_cost + control_cost + smooth_cost + time_cost
+g_i(lon, lat) = 1 / (2 * pi * sigma_i**2) * exp(
+    -0.5 * (((lon - lon_i) / sigma_i)**2 + ((lat - lat_i) / sigma_i)**2)
+)
+G(t) = sum(g_i(t) for i in threat_zones)
+```
+
+实际轨迹采用等时间间隔梯形积分得到累计威胁：
+
+```python
+dt = T_f / (N_STEPS - 1)
+J_actual = dt * (0.5 * G[0] + sum(G[1:-1]) + 0.5 * G[-1])
+```
+
+归一化基准轨迹在起点和目标点之间对经纬度线性插值，使用与动力学积分相同的 1000 个网格点。对相邻参考点 `k` 和 `k+1`，先计算大圆距离 `ds_k`，再用起始速度和目标速度的平均值确定该段时间：
+
+```python
+V_reference = (V_initial + V_target) / 2
+dt_reference[k] = ds_k / V_reference
+J_reference = sum(
+    0.5 * (G_reference[k] + G_reference[k + 1]) * dt_reference[k]
+    for k in range(N_STEPS - 1)
+)
+```
+
+最终使用无量纲相对威胁计算代价：
+
+```python
+relative_threat = J_actual / J_reference
+threat_cost = relative_threat * 5.0
+```
+
+`J_reference` 只与问题配置有关，模块加载时计算一次，适应度评估中直接复用。
+
+### 5.7 总代价
+
+```python
+F_total = term_cost + path_cost + control_cost + smooth_cost + time_cost + threat_cost
 ```
 
 适应度**越小越好**。无效轨迹（积分发散、触碰地面等）返回 inf。

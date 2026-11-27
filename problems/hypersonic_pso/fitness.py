@@ -10,6 +10,7 @@ from physics import (
     R_EARTH, G0, MASS,
     compute_density, compute_lift, compute_drag, compute_heat_flux,
 )
+from threats import normalized_threat_exposure
 
 # ---- 模块级常量绑定 ----
 VC = config.vc
@@ -37,6 +38,7 @@ W_PATH = config.w_path
 W_CTRL = config.w_ctrl
 W_SMOOTH = config.w_smooth
 W_TIME = config.w_time
+W_THREAT = config.w_threat
 
 # 约束归一化常数（与 prob.md 一致）
 Q_DOT_NORM = 100000.0
@@ -172,6 +174,10 @@ def compute_fitness(states, controls, tf, alpha_nodes=None, sigma_nodes=None):
     # ==== 5.5 飞行时间代价 F_time ====
     time_cost = tf / 1000.0 * W_TIME
 
-    # ==== 5.6 总代价 ====
-    total = term_cost + path_cost + control_cost + smooth_cost + time_cost
+    # ==== 5.6 禁飞区威胁代价 F_threat ====
+    # 对六个二维高斯威胁场求和后沿轨迹累计，并用直线参考轨迹归一化。
+    threat_cost = normalized_threat_exposure(lon, lat, tf) * W_THREAT
+
+    # ==== 5.7 总代价 ====
+    total = term_cost + path_cost + control_cost + smooth_cost + time_cost + threat_cost
     return total

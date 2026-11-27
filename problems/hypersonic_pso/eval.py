@@ -37,6 +37,12 @@ def save_trajectory(best_position, fitness, output_path):
     from integrator import simulate
     from pso_solver import INITIAL_STATE
     from physics import compute_density, compute_heat_flux, compute_lift, compute_drag
+    from threats import (
+        STRAIGHT_REFERENCE_THREAT,
+        compute_cumulative_threat,
+        compute_threat_history,
+        normalized_threat_exposure,
+    )
 
     n_nodes = config.n_nodes
     alpha_nodes = best_position[:n_nodes]
@@ -68,11 +74,19 @@ def save_trajectory(best_position, fitness, output_path):
     L_val = np.array([compute_lift(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
     D_val = np.array([compute_drag(alpha_deg[i], V_arr[i], rho[i]) for i in range(len(V_arr))])
     load_factor = np.sqrt(L_val ** 2 + D_val ** 2) / (config.mass * config.g0)
+    threat = compute_threat_history(lon, lat)
+    threat_cumulative = compute_cumulative_threat(lon, lat, tf)
+    threat_exposure = normalized_threat_exposure(lon, lat, tf)
 
     np.savez(output_path,
              t=t, h=h, V=V_arr, lon=lon, lat=lat, gamma=gamma, psi=psi,
              alpha=alpha_deg, sigma=sigma_deg,
              q_dot=q_dot, q=q, load_factor=load_factor, rho=rho,
+             threat=threat, threat_cumulative=threat_cumulative,
+             threat_reference=STRAIGHT_REFERENCE_THREAT,
+             threat_exposure=threat_exposure,
+             threat_centers_deg=np.asarray(config.threat_centers_deg),
+             threat_sigmas_deg=np.asarray(config.threat_sigmas_deg),
              states=states, controls=controls,
              fitness=fitness,
              alpha_nodes=alpha_nodes, sigma_nodes=sigma_nodes, tf=tf)

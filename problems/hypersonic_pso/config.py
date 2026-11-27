@@ -57,16 +57,23 @@ class Config:
     pso_v_max_ratio: float = 0.2
 
     # ---- 初始状态 ----
-    init_h: float = 100e3           # 初始高度 (m)
-    init_lon_deg: float = 160.0     # 初始经度 (°)
-    init_lat_deg: float = 25.0      # 初始纬度 (°)
-    init_v: float = 7200.0          # 初速度 (m/s)
+    # init_h: float = 100e3           # 初始高度 (m)
+    # init_lon_deg: float = 160.0     # 初始经度 (°)
+    # init_lat_deg: float = 25.0      # 初始纬度 (°)
+    # init_v: float = 7200.0          # 初速度 (m/s)
+    # init_gamma_deg: float = -2.0    # 初始航迹倾角 (°)
+    # init_psi_deg: float = 58.0      # 初始航向角 (°)
+
+    init_h: float = 80e3           # 初始高度 (m)
+    init_lon_deg: float = 125.0     # 初始经度 (°)
+    init_lat_deg: float = 29.0      # 初始纬度 (°)
+    init_v: float = 5600.0          # 初速度 (m/s)
     init_gamma_deg: float = -2.0    # 初始航迹倾角 (°)
-    init_psi_deg: float = 58.0      # 初始航向角 (°)
+    init_psi_deg: float = 75.72      # 初始航向角 (°)
 
     # ---- 目标点 ----
-    target_lon_deg: float = 232.0   # 目标经度 (°)
-    target_lat_deg: float = 37.0    # 目标纬度 (°)
+    target_lon_deg: float = 150.53   # 目标经度 (°)
+    target_lat_deg: float = 38.29    # 目标纬度 (°)
     target_alt: float = 20000.0     # 目标高度 (m)
     target_v: float = 1000.0        # 目标速度 (m/s)
 
@@ -74,6 +81,18 @@ class Config:
     q_dot_max: float = 1.0e6        # 驻点热流限值 (W/m²)
     q_max: float = 500.0e3          # 动压限值 (Pa)
     n_max: float = 6.0              # 过载限值 (g)
+
+    # ---- 禁飞区威胁模型 ----
+    # 每个禁飞区采用经纬度方向角尺度相等的二维高斯威胁模型。
+    threat_centers_deg: tuple[tuple[float, float], ...] = (
+        (135.01, 34.36),
+        (133.59, 33.95),
+        (144.84, 37.35),
+        (143.44, 27.95),
+        (145.25, 28.00),
+        (148.76, 43.08),
+    )
+    threat_sigmas_deg: tuple[float, ...] = (3.14, 1.80, 1.80, 3.86, 4.49, 3.86)
 
     # ---- 适应度权重 ----
     w_term_pos: float = 100.0
@@ -84,6 +103,7 @@ class Config:
     w_ctrl: float = 0.762
     w_smooth: float = 0.762
     w_time: float = 1.0
+    w_threat: float = 5.0
 
 
 # 模块级单例
