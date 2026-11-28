@@ -9,6 +9,8 @@ __pycache__/
 # docs
 ho.py
 README copy.md
+plot_single_trial.py
+visualization.py
 
 # Distribution / packaging
 .Python

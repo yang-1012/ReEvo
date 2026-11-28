@@ -20,9 +20,112 @@ Usage:
 
 import argparse
 import sys
+
 from pathlib import Path
 
 import numpy as np
+
+
+def _load_problem_config():
+    """从任意工作目录加载优化问题使用的同一份配置。"""
+    project_root = Path(__file__).resolve().parents[1]
+    if str(project_root) not in sys.path:
+        sys.path.insert(0, str(project_root))
+    config_module = __import__(
+        "problems.hypersonic_pso.config", fromlist=["config"]
+    )
+    return config_module.config
+
+
+problem_config = _load_problem_config()
+
+THREAT_COLOR = "#795840"
+THREAT_CONTOURS = ((0.30, "--", 0.70), (1.00, "-", 0.85))
+
+
+def _compute_threat_grid(lon_lim, lat_lim, resolution=500):
+    """按 draw_threat_field 使用的球面角距离高斯模型计算总威胁场。"""
+    lon = np.deg2rad(np.linspace(*lon_lim, resolution))
+    lat = np.deg2rad(np.linspace(*lat_lim, resolution))
+    lon_grid, lat_grid = np.meshgrid(lon, lat)
+    threat = np.zeros_like(lon_grid)
+
+    for (center_lon, center_lat), sigma in zip(
+        problem_config.threat_centers_deg,
+        problem_config.threat_sigmas_deg,
+    ):
+        center_lon, center_lat, sigma = np.deg2rad(
+            [center_lon, center_lat, sigma]
+        )
+        cos_distance = (
+            np.sin(center_lat) * np.sin(lat_grid)
+            + np.cos(center_lat) * np.cos(lat_grid)
+            * np.cos(lon_grid - center_lon)
+        )
+        angular_distance = np.arccos(np.clip(cos_distance, -1.0, 1.0))
+        threat += np.exp(-0.5 * (angular_distance / sigma) ** 2)
+
+    return np.rad2deg(lon_grid), np.rad2deg(lat_grid), threat
+
+
+def _groundtrack_limits(*tracks):
+    """给轨迹和所有禁飞区计算带留白的共同经纬度显示范围。"""
+    centers = np.asarray(problem_config.threat_centers_deg, dtype=float)
+    sigmas = np.asarray(problem_config.threat_sigmas_deg, dtype=float)
+    lon_values = [centers[:, 0] - 2.0 * sigmas, centers[:, 0] + 2.0 * sigmas]
+    lat_values = [centers[:, 1] - 2.0 * sigmas, centers[:, 1] + 2.0 * sigmas]
+    for lon, lat in tracks:
+        lon_values.append(np.asarray(lon))
+        lat_values.append(np.asarray(lat))
+    lon_values.append(np.asarray([
+        problem_config.init_lon_deg, problem_config.target_lon_deg
+    ]))
+    lat_values.append(np.asarray([
+        problem_config.init_lat_deg, problem_config.target_lat_deg
+    ]))
+
+    lon_min = min(float(np.min(values)) for values in lon_values)
+    lon_max = max(float(np.max(values)) for values in lon_values)
+    lat_min = min(float(np.min(values)) for values in lat_values)
+    lat_max = max(float(np.max(values)) for values in lat_values)
+    margin = 1.5
+    return (
+        (lon_min - margin, lon_max + margin),
+        (lat_min - margin, lat_max + margin),
+    )
+
+
+def draw_threat_field(ax, lon_lim, lat_lim):
+    """沿用 plot_single_trial.py 的威胁热力图和风险边界。"""
+    import matplotlib.pyplot as plt
+
+    lon_grid, lat_grid, threat = _compute_threat_grid(lon_lim, lat_lim)
+    cmap = plt.colormaps["YlOrRd"].copy()
+    cmap.set_under((1, 1, 1, 0))
+    image = ax.imshow(
+        threat,
+        extent=[*lon_lim, *lat_lim],
+        origin="lower",
+        aspect="auto",
+        cmap=cmap,
+        vmin=0.05,
+        vmax=max(1.0, float(threat.max())),
+        alpha=0.78,
+        interpolation="bilinear",
+    )
+    for level, linestyle, width in THREAT_CONTOURS:
+        ax.contour(
+            lon_grid,
+            lat_grid,
+            threat,
+            levels=[level],
+            colors=THREAT_COLOR,
+            linewidths=width,
+            linestyles=linestyle,
+            alpha=0.80,
+            zorder=3,
+        )
+    return image
 
 
 def load_trajectory(data_dir: Path, filename: str = "best_trajectory.npz") -> dict:
@@ -185,30 +288,37 @@ def plot_constraints(data: dict, output_path: Path):
 
 
 def plot_groundtrack(data: dict, output_path: Path):
-    """地面轨迹：经度 × 纬度，颜色=高度"""
+    """地面轨迹：经度 × 纬度，背景为禁飞区累积威胁强度。"""
     import matplotlib.pyplot as plt
 
     lon = np.rad2deg(data["lon"])
     lat = np.rad2deg(data["lat"])
-    h = data["h"] / 1000.0      # m → km
 
     fig, ax = plt.subplots(figsize=(10, 8))
-
-    scatter = ax.scatter(lon, lat, c=h, cmap="viridis", s=8, alpha=0.8)
-    cbar = plt.colorbar(scatter, ax=ax, label="Altitude (km)", shrink=0.8)
+    lon_lim, lat_lim = _groundtrack_limits((lon, lat))
+    image = draw_threat_field(ax, lon_lim, lat_lim)
+    ax.plot(lon, lat, color="tab:blue", linewidth=1.8,
+            label="Trajectory", zorder=5)
+    fig.colorbar(image, ax=ax, shrink=0.82, pad=0.015,
+                 label="Cumulative Threat Intensity")
 
     # Mark start and end
-    ax.scatter(lon[0], lat[0], c="green", s=120, marker="o", edgecolors="white", linewidth=1.5,
-               zorder=5, label="Start")
-    ax.scatter(lon[-1], lat[-1], c="red", s=120, marker="s", edgecolors="white", linewidth=1.5,
-               zorder=5, label="Terminal")
+    ax.scatter(lon[0], lat[0], s=42, marker="o", facecolor="white",
+               edgecolor="black", linewidth=0.8, zorder=6, label="Start")
+    ax.scatter(lon[-1], lat[-1], s=42, marker="s", color="tab:blue",
+               edgecolor="white", linewidth=0.6, zorder=6, label="Terminal")
+    ax.plot(problem_config.target_lon_deg, problem_config.target_lat_deg,
+            marker="*", markersize=12, color="black", linewidth=0,
+            zorder=7, label="Target")
 
     ax.set_xlabel("Longitude (°)", fontsize=12)
     ax.set_ylabel("Latitude (°)", fontsize=12)
     ax.set_title(f"Ground Track — Best Solution (fitness={data['fitness']:.4f})", fontsize=14)
     ax.legend(fontsize=10)
     ax.grid(True, alpha=0.3)
-    ax.set_aspect("auto")
+    ax.set_xlim(*lon_lim)
+    ax.set_ylim(*lat_lim)
+    ax.set_aspect(1 / np.cos(np.deg2rad(np.mean(lat_lim))))
 
     fig.tight_layout()
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
@@ -228,9 +338,6 @@ def plot_dashboard(data: dict, output_path: Path, solution_label: str = "Best So
     sigma = data["sigma"]
     lon_deg = np.rad2deg(data["lon"])
     lat_deg = np.rad2deg(data["lat"])
-    q_dot = data["q_dot"] / 1000       # W/m² → kW/m²
-    q = data["q"] / 1000                # Pa → kPa
-    n = data["load_factor"]
 
     fig, axes = plt.subplots(2, 3, figsize=(16, 10))
     fig.suptitle(f"Trajectory Dashboard — {solution_label} (fitness={data['fitness']:.4f})",
@@ -278,16 +385,30 @@ def plot_dashboard(data: dict, output_path: Path, solution_label: str = "Best So
     ax.set_title("Flight Path Angle")
     ax.grid(True, alpha=0.3)
 
-    # 6. Constraints (heat flux, dynamic pressure, load factor)
+    # 6. Ground track with no-fly-zone threat field
     ax = axes[1, 2]
-    ax.plot(t, q_dot, "r-", linewidth=1.5, label="Heat Flux (kW/m²)")
-    ax.plot(t, q, "b-", linewidth=1.5, label="Dyn Press (kPa)")
-    ax.plot(t, n, "g-", linewidth=1.5, label="Load (g)")
-    ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Constraint Value")
-    ax.set_title("Path Constraints")
-    ax.legend(fontsize=8)
+    lon_lim, lat_lim = _groundtrack_limits((lon_deg, lat_deg))
+    image = draw_threat_field(ax, lon_lim, lat_lim)
+    ax.plot(lon_deg, lat_deg, color="tab:blue", linewidth=1.6,
+            label="Trajectory", zorder=5)
+    ax.scatter(lon_deg[0], lat_deg[0], s=28, marker="o", facecolor="white",
+               edgecolor="black", linewidth=0.7, zorder=6, label="Start")
+    ax.scatter(lon_deg[-1], lat_deg[-1], s=28, marker="s", color="tab:blue",
+               edgecolor="white", linewidth=0.5, zorder=6, label="Terminal")
+    ax.plot(problem_config.target_lon_deg, problem_config.target_lat_deg,
+            marker="*", markersize=9, color="black", linewidth=0,
+            zorder=7, label="Target")
+    ax.set_xlim(*lon_lim)
+    ax.set_ylim(*lat_lim)
+    ax.set_aspect(1 / np.cos(np.deg2rad(np.mean(lat_lim))))
+    ax.set_xlabel("Longitude (°)")
+    ax.set_ylabel("Latitude (°)")
+    ax.set_title("Ground Track")
+    ax.legend(fontsize=7, loc="upper left")
     ax.grid(True, alpha=0.3)
+    colorbar = fig.colorbar(image, ax=ax, shrink=0.78, pad=0.02)
+    colorbar.set_label("Threat Intensity", fontsize=8)
+    colorbar.ax.tick_params(labelsize=7)
 
     fig.tight_layout()
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
@@ -332,7 +453,7 @@ def plot_time_comparison(seed_data: dict, evolved_data: dict, key: str,
 
 
 def plot_groundtrack_comparison(seed_data: dict, evolved_data: dict, output_path: Path):
-    """Plot seed and evolved ground tracks in one figure."""
+    """Plot seed and evolved ground tracks with the no-fly-zone threat field."""
     import matplotlib.pyplot as plt
 
     seed_lon = np.rad2deg(seed_data["lon"])
@@ -342,21 +463,33 @@ def plot_groundtrack_comparison(seed_data: dict, evolved_data: dict, output_path
     seed_label, evolved_label = _comparison_labels(seed_data, evolved_data)
 
     fig, ax = plt.subplots(figsize=(10, 8))
+    lon_lim, lat_lim = _groundtrack_limits(
+        (seed_lon, seed_lat), (evolved_lon, evolved_lat)
+    )
+    image = draw_threat_field(ax, lon_lim, lat_lim)
+    fig.colorbar(image, ax=ax, shrink=0.82, pad=0.015,
+                 label="Cumulative Threat Intensity")
     ax.plot(seed_lon, seed_lat, color="gray", linestyle="--", linewidth=1.8,
-            label=seed_label)
+            label=seed_label, zorder=5)
     ax.plot(evolved_lon, evolved_lat, color="tab:blue", linewidth=1.8,
-            label=evolved_label)
+            label=evolved_label, zorder=5)
     ax.scatter(seed_lon[0], seed_lat[0], color="green", s=90, marker="o",
-               edgecolors="white", linewidth=1.2, zorder=5, label="Start")
+               edgecolors="white", linewidth=1.2, zorder=6, label="Start")
     ax.scatter(seed_lon[-1], seed_lat[-1], color="gray", s=90, marker="s",
-               edgecolors="white", linewidth=1.2, zorder=5, label="Seed terminal")
+               edgecolors="white", linewidth=1.2, zorder=6, label="Seed terminal")
     ax.scatter(evolved_lon[-1], evolved_lat[-1], color="tab:blue", s=90, marker="s",
-               edgecolors="white", linewidth=1.2, zorder=5, label="Evolved terminal")
+               edgecolors="white", linewidth=1.2, zorder=6, label="Evolved terminal")
+    ax.plot(problem_config.target_lon_deg, problem_config.target_lat_deg,
+            marker="*", markersize=12, color="black", linewidth=0,
+            zorder=7, label="Target")
     ax.set_xlabel("Longitude (°)", fontsize=12)
     ax.set_ylabel("Latitude (°)", fontsize=12)
     ax.set_title("Ground Track Comparison", fontsize=13)
     ax.legend(fontsize=9)
     ax.grid(True, alpha=0.3)
+    ax.set_xlim(*lon_lim)
+    ax.set_ylim(*lat_lim)
+    ax.set_aspect(1 / np.cos(np.deg2rad(np.mean(lat_lim))))
     fig.tight_layout()
     fig.savefig(output_path, dpi=150, bbox_inches="tight")
     plt.close(fig)

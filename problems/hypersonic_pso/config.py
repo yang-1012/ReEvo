@@ -46,11 +46,11 @@ class Config:
     sigma_min: float = -80.0        # 倾侧角下界 (°)
     sigma_max: float = 80.0         # 倾侧角上界 (°)
     tf_min: float = 500.0           # 飞行时间下界 (s)
-    tf_max: float = 1500.0          # 飞行时间上界 (s)
+    tf_max: float = 1000.0          # 飞行时间上界 (s)
 
     # ---- PSO 参数 ----
-    pso_pop_size: int = 20
-    pso_max_iter: int = 50
+    pso_pop_size: int = 30
+    pso_max_iter: int = 100
     pso_w: float = 0.729
     pso_c1: float = 1.494
     pso_c2: float = 1.494
@@ -95,7 +95,7 @@ class Config:
     threat_sigmas_deg: tuple[float, ...] = (3.14, 1.80, 1.80, 3.86, 4.49, 3.86)
 
     # ---- 适应度权重 ----
-    w_term_pos: float = 100.0
+    w_term_pos: float = 250.0
     w_term_alt: float = 1.0
     w_term_vel: float = 1.0
     w_term_gamma: float = 20.0
