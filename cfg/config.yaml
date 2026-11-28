@@ -1,6 +1,6 @@
 defaults:
   - _self_
-  - problem: hypersonic_pso
+  - problem: hypersonic_ho
   - llm_client: deepseek
   # [Optional] set different clients for operators
   - llm_client@llm_long_ref: null

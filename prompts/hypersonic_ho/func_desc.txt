@@ -1,0 +1,19 @@
+The `ho_update` function performs one complete population update of Hippopotamus Optimization (HO). It is used to optimize the same CAV-H hypersonic glide reentry trajectory as the PSO version, but the search algorithm is HO. The decision vector consists of equal-length angle-of-attack and bank-angle control-node sequences followed by one terminal flight-time variable, so `dim = 2 * n_nodes + 1`. All dimensions have heterogeneous bounds; always use the supplied `lb` and `ub` arrays.
+
+The trajectory fitness is minimized. It combines terminal error, heat-flux/dynamic-pressure/load constraints, control effort and smoothness, trajectory smoothness, flight time, and cumulative exposure to six two-dimensional Gaussian no-fly-zone threat fields. Each call to `objective_fn(position)` performs a full RK4 trajectory simulation, so avoid unnecessary repeated evaluations.
+
+Arguments:
+
+- `pos`: current population positions, shape `(pop_size, dim)`.
+- `fitness`: fitness of every row in `pos`, shape `(pop_size,)`; lower is better and invalid trajectories may have `inf` fitness.
+- `best_pos`: best position found across all completed iterations, shape `(dim,)`.
+- `best_fitness`: fitness of `best_pos`, a scalar.
+- `lb`: lower bounds, shape `(dim,)`.
+- `ub`: upper bounds, shape `(dim,)`.
+- `iter_num`: current iteration number, zero-indexed.
+- `max_iter`: total number of iterations.
+- `objective_fn`: callable accepting one bounded position of shape `(dim,)` and returning its scalar fitness.
+
+Return `(new_pos, new_fitness)`, where the two arrays have shapes `(pop_size, dim)` and `(pop_size,)`. Every returned position must be finite and lie within `[lb, ub]`, and every returned fitness value must correspond exactly to the position in the same row. Use greedy acceptance so a candidate replaces an individual only when its fitness is lower. Do not mutate the input arrays in place; start from copies.
+
+The standard HO seed uses three phases: river/pond position updates for the first half of the population, predator defense for the second half, and local escape/exploitation for the complete population. Design an effective HO update for this expensive, bounded, heterogeneous trajectory problem. You may adapt phase schedules, random groups, Levy-flight scaling, boundary handling, or exploitation behavior, while preserving the function contract and population diversity.

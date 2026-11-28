@@ -1,0 +1,16 @@
+problem_name: hypersonic_ho
+problem_type: ho
+obj_type: min
+problem_size: 10
+func_name: ho_update
+description: >
+  Optimizing hypersonic glide reentry trajectories for a CAV-H class vehicle
+  using Hippopotamus Optimization (HO). HO searches the same decision space and
+  uses the same trajectory dynamics, RK4 integration, constraints, fitness
+  terms, initialization profile, population size, and iteration budget as the
+  hypersonic PSO problem. The decision vector contains equal-length
+  angle-of-attack and bank-angle control-node sequences followed by terminal
+  flight time. The composite objective minimizes terminal error, path-constraint
+  violations, control effort and smoothness, trajectory smoothness, flight time,
+  and normalized cumulative exposure to six two-dimensional Gaussian no-fly-zone
+  threat fields.
