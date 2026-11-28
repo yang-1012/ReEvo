@@ -7,7 +7,12 @@ population update strategy is replaced by an LLM-generated HO update.
 
 import numpy as np
 
-from pso_solver import LB, UB, evaluate_particle, init_population
+from problems.hypersonic_ho.shared_model import (
+    LB,
+    UB,
+    evaluate_particle,
+    init_population,
+)
 
 
 def evaluate_population(population):

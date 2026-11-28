@@ -6,49 +6,57 @@ Usage: python eval.py <problem_size> <root_dir> <train|val>
 import math as _math
 import os
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import numpy as np
 
 
-# Reuse the complete trajectory model and its PSO-era configuration without
-# copying it into this problem directory.  Keep this directory first so the
-# generated hypersonic_ho/gpt.py is imported rather than a PSO candidate.
-SHARED_PROBLEM_DIR = Path(__file__).resolve().parents[1] / "hypersonic_pso"
-sys.path.insert(1, str(SHARED_PROBLEM_DIR))
+# Direct script execution puts only this file's directory on sys.path.  Add the
+# project root so the same package-qualified imports work for scripts, modules,
+# ReEvo subprocesses, and static analyzers.
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+project_path = str(PROJECT_ROOT)
+if project_path not in sys.path:
+    sys.path.insert(0, project_path)
 
 # NumPy >= 2.0 removed np.math, while generated algorithms often use it.
 if not hasattr(np, "math"):
     np.math = _math
 
-from config import config
-from ho_solver import run_ho
+from problems.hypersonic_ho.ho_solver import run_ho
+from problems.hypersonic_ho.shared_model import (
+    INITIAL_STATE,
+    STRAIGHT_REFERENCE_THREAT,
+    compute_cumulative_threat,
+    compute_density,
+    compute_drag,
+    compute_heat_flux,
+    compute_lift,
+    compute_threat_history,
+    config,
+    normalized_threat_exposure,
+    simulate,
+)
 
 
 try:
-    from gpt import ho_update_v2 as ho_update
-except ImportError:
-    try:
-        from gpt import ho_update
-    except ImportError as exc:
-        raise ImportError(
-            "No HO update function found in gpt.py. "
-            "Expected 'ho_update_v2' or 'ho_update'."
-        ) from exc
+    generated = import_module("problems.hypersonic_ho.gpt")
+except ModuleNotFoundError as exc:
+    raise ImportError("Generated module problems/hypersonic_ho/gpt.py was not found") from exc
+
+ho_update = getattr(generated, "ho_update_v2", None)
+if ho_update is None:
+    ho_update = getattr(generated, "ho_update", None)
+if ho_update is None:
+    raise ImportError(
+        "No HO update function found in gpt.py. "
+        "Expected 'ho_update_v2' or 'ho_update'."
+    )
 
 
 def save_trajectory(best_position, fitness, output_path):
     """Simulate and save the complete trajectory for an HO solution."""
-    from integrator import simulate
-    from physics import compute_density, compute_drag, compute_heat_flux, compute_lift
-    from pso_solver import INITIAL_STATE
-    from threats import (
-        STRAIGHT_REFERENCE_THREAT,
-        compute_cumulative_threat,
-        compute_threat_history,
-        normalized_threat_exposure,
-    )
-
     n_nodes = config.n_nodes
     alpha_nodes = best_position[:n_nodes]
     sigma_nodes = best_position[n_nodes : 2 * n_nodes]
