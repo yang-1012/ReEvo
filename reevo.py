@@ -70,6 +70,8 @@ class ReEvo:
         self.seed_func = file_to_string(f'{problem_prompt_path}/seed_func.txt')
         self.func_signature = file_to_string(f'{problem_prompt_path}/func_signature.txt')
         self.func_desc = file_to_string(f'{problem_prompt_path}/func_desc.txt')
+        
+        # 当前这个exertenal_knowledge.txt没有利用起来，是不是可以指导一下进化的方向
         if os.path.exists(f'{problem_prompt_path}/external_knowledge.txt'):
             self.external_knowledge = file_to_string(f'{problem_prompt_path}/external_knowledge.txt')
             self.long_term_reflection_str = self.external_knowledge
@@ -112,7 +114,7 @@ class ReEvo:
             "code": code,
             "response_id": 0,
         }
-        if self.problem == "hypersonic_pso":
+        if self.problem == {"hypersonic_pso", "hypersonic_ho"}:
             seed_ind["trajectory_output"] = "seed_best_trajectory.npz"
         self.seed_ind = seed_ind
         self.population = self.evaluate_population([seed_ind])

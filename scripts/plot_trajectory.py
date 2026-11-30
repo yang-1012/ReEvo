@@ -547,7 +547,7 @@ def main():
                         help="Run output directory (default: outputs/latest)")
     parser.add_argument("-o", "--output", type=str, default=None,
                         help="Output directory for plots (default: visualizations/<timestamp>/)")
-    parser.add_argument("--type", type=str, default="all",
+    parser.add_argument("--type", type=str, default="compare",
                         choices=["all", "profile", "controls", "constraints", "groundtrack", "dashboard", "compare"],
                         help="Type of plot to generate (default: all)")
     args = parser.parse_args()
